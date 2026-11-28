@@ -2331,7 +2331,7 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
 
   /// Whether a take that can't ask the peer keeps retrying: only with no other
   /// Mac set up, or a trusted one that's unreachable.
-  private static func retriesWithoutPeer(_ blocker: SwitchBlocker?) -> Bool {
+  static func retriesWithoutPeer(_ blocker: SwitchBlocker?) -> Bool {
     switch blocker {
     case .noOtherMac?, .unreachable?: return true
     case .notPaired?, .pendingTrust?, nil: return false
