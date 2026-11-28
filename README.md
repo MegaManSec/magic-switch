@@ -96,11 +96,11 @@ If your other Mac is awake but greyed out in the menu, Magic Switch can't ask it
 
 If nothing else works, connect the peripheral to the Mac with its charging cable. That pairs it with that Mac.
 
-To run into this less, leave **Release peripherals when this Mac sleeps or shuts down** enabled on both Macs (see [Settings](#settings)).
+To run into this less, leave **Release peripherals when this Mac sleeps** enabled on both Macs (see [Settings](#settings)).
 
 ### Example
 
-You work on a MacBook plugged into a desk display, next to an iMac. On the MacBook, the display is marked under **Take Peripherals When a Display Connects**. In the evening you close the MacBook, then shut the iMac down while it has the keyboard and trackpad. With the MacBook asleep there's no Mac to hand them to, so the iMac keeps them, and they keep waiting for it.
+You work on a MacBook plugged into a desk display, next to an iMac. On the MacBook, the display is marked under **Take Peripherals When a Display Connects**. In the evening you shut the iMac down while it has the keyboard and trackpad. A desktop Mac keeps its peripherals when it shuts down, so they keep waiting for the iMac.
 
 The next morning you plug the MacBook into the display, and it tries to take the keyboard and trackpad. Neither answers. You switch each one off and on, and a few seconds later both are on the MacBook. You never open the menu.
 
@@ -134,7 +134,7 @@ Run it on the Mac that should act; `-g` keeps your current app focused. `take` w
 
 - **Open at Login** (macOS 13 and later).
 - **Connect over Bluetooth when the network can't**: see [If the Macs can't find each other](#if-the-macs-cant-find-each-other).
-- **Release peripherals when this Mac sleeps or shuts down** (on by default): closing or sleeping this Mac hands its peripherals to your other Mac, or frees them for it, instead of leaving them waiting for a sleeping Mac. Shutting down hands them over only if your other Mac is awake to take them; otherwise they stay paired with this Mac and reconnect when it starts up. If both Macs end up asleep, freed peripherals belong to neither and may need a key press right after waking, or switching off and on. Turned off, peripherals stay paired with this Mac while it sleeps or is off, and the other Mac needs the off-and-on instead.
+- **Release peripherals when this Mac sleeps** (on by default; "…sleeps or shuts down" on a Mac laptop): closing or sleeping this Mac hands its peripherals to your other Mac, or frees them for it, instead of leaving them waiting for a sleeping Mac. A Mac laptop also hands them over as it shuts down, if your other Mac is awake to take them. A desktop Mac keeps them when it shuts down, so it has them at the login window when it starts up. If both Macs end up asleep, freed peripherals belong to neither and may need a key press right after waking, or switching off and on. Turned off, peripherals stay paired with this Mac while it sleeps or is off, and the other Mac needs the off-and-on instead.
 - **Reconnect peripherals if they drop** (on by default): the 10-minute retries in [If a peripheral won't connect](#if-a-peripheral-wont-connect).
 - **Switch peripherals without unpairing them** (off by default): reconnect peripherals instead of pairing them again, for ones that stay paired with both Macs at once. Leave it off with Apple's Magic keyboards, trackpads and mice: with it on, they go back to the last Mac they used.
 - **Keyboard Shortcuts**: send, take or toggle every peripheral. A take shortcut works even while the other Mac is asleep.
