@@ -1,5 +1,6 @@
 import Foundation
 import IOBluetooth
+import IOKit.ps
 import SwiftUI
 
 /// Protocol defining the interface for Bluetooth peripheral management operations
@@ -65,6 +66,9 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
     /// keeps a peer that vanished in the same instant from delaying sleep more
     /// than briefly. Stays well inside the OS's ~30s power-handler watchdog.
     static let sleepHandoffAckTimeout: TimeInterval = 3
+    /// How long a shutdown waits for the peer to answer a ping before it
+    /// keeps the peripherals paired here instead of handing them off.
+    static let shutdownPingTimeout: TimeInterval = 3
     /// How often the auto-reconnect watcher pages a dropped peripheral to see
     /// whether it's back (`answersPage`); only one that answers gets a connect
     /// attempt. A short, *constant* cadence is deliberate: the watcher exists
@@ -609,14 +613,7 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
         else { continue }
         connectedIDs.append(peripheral.id)
         guard shouldRelease else { continue }
-        if keepPairingsOnSwitch {
-          beginReleaseLease(peripheral.id)
-          _ = device.closeConnection()
-        } else if device.responds(to: Selector(("remove"))) {
-          device.perform(Selector(("remove")))
-        } else {
-          _ = device.closeConnection()
-        }
+        releaseForHandoff(device, id: peripheral.id)
         releasedIDs.append(peripheral.id)
       }
     }
@@ -653,6 +650,85 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
       }
       _ = ackWait.wait(timeout: .now() + Constants.sleepHandoffAckTimeout)
     }
+  }
+
+  /// Whether this Mac hands its peripherals off as it shuts down: only a Mac
+  /// with a built-in battery.
+  static let handsOffAtShutdown: Bool = {
+    guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
+      let sources = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef]
+    else { return false }
+    return sources.contains { source in
+      let description =
+        IOPSGetPowerSourceDescription(info, source)?.takeUnretainedValue() as? [String: Any]
+      return description?[kIOPSTypeKey] as? String == kIOPSInternalBatteryType
+    }
+  }()
+
+  /// Runs (on main) as the system shuts down, holding the shutdown until it
+  /// returns. Hands the peripherals held here to the peer like
+  /// `prepareForSleep`, but only on a laptop (`handsOffAtShutdown`) and once
+  /// the peer answers a ping; otherwise they stay paired here.
+  func handOffForShutdown() {
+    let networkStore = NetworkDeviceStore.shared
+    guard Self.handsOffAtShutdown, releaseOnSleep, PairingStore.shared.isPaired,
+      let peer = networkStore.networkDevices.first, peer.pendingFingerprint == nil,
+      peer.isActive || networkStore.isReachable(peer.id),
+      peripherals.contains(where: { connectionState(for: $0.id) == .connected }),
+      Self.waitForReply(
+        timeout: Constants.shutdownPingTimeout,
+        { reply in
+          networkStore.executeCommand(
+            .ping, on: peer, countsTowardRateLimit: false, completion: reply)
+        })
+    else { return }
+    let registered = peripherals
+    var releasedIDs: [String] = []
+    bluetoothQueue.sync {
+      for peripheral in registered {
+        guard let device = IOBluetoothDevice(addressString: peripheral.id),
+          device.isConnected()
+        else { continue }
+        releaseForHandoff(device, id: peripheral.id)
+        releasedIDs.append(peripheral.id)
+      }
+    }
+    guard !releasedIDs.isEmpty else { return }
+    Log.bluetooth.notice("Before shutdown: handing \(releasedIDs.count) to \(peer.name)")
+    _ = Self.waitForReply(timeout: Constants.sleepHandoffAckTimeout) { reply in
+      networkStore.executeAdoptReleased(addresses: releasedIDs, on: peer, completion: reply)
+    }
+  }
+
+  /// Lets go of `device` for a handoff: closes the connection in keep-pairings
+  /// mode, otherwise removes the pairing. Call on `bluetoothQueue`.
+  private func releaseForHandoff(_ device: IOBluetoothDevice, id: String) {
+    if keepPairingsOnSwitch {
+      beginReleaseLease(id)
+      _ = device.closeConnection()
+    } else if device.responds(to: Selector(("remove"))) {
+      device.perform(Selector(("remove")))
+    } else {
+      _ = device.closeConnection()
+    }
+  }
+
+  /// Blocks until `send` replies or `timeout` passes, and returns whether it
+  /// replied with success. `send` must reply off the calling queue.
+  private static func waitForReply(
+    timeout: TimeInterval,
+    _ send: (@escaping (Result<Void, OutgoingFailure>) -> Void) -> Void
+  ) -> Bool {
+    let replied = DispatchSemaphore(value: 0)
+    var result: Result<Void, OutgoingFailure>?
+    send { reply in
+      result = reply
+      replied.signal()
+    }
+    guard replied.wait(timeout: .now() + timeout) == .success, case .success? = result else {
+      return false
+    }
+    return true
   }
 
   /// Runs (on main) from `SleepMonitor` after wake. When auto-reconnect is on,
