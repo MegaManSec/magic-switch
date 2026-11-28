@@ -21,6 +21,8 @@ final class BluetoothManager: NSObject, ObservableObject, BluetoothManaging {
 
   @Published private(set) var state: CBManagerState = .unknown
 
+  var isPoweredOn: Bool { state == .poweredOn }
+
   private var centralManager: CBCentralManager?
 
   // MARK: - Initialization

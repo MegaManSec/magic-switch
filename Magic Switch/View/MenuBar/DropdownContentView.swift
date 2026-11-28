@@ -375,6 +375,11 @@ final class DropdownContentView: NSView {
     // colour alongside the "Pairing…" label.
     let dimmed = state == .connected && !canSwitch
     let textColor: NSColor = dimmed ? .tertiaryLabelColor : .labelColor
+    let error = bluetoothStore.peripheralOperationError[peripheral.id]
+    let showsPowerCycleHint =
+      state == .disconnected && error == nil
+      && bluetoothStore.awaitingReconnect.contains(peripheral.id)
+      && BluetoothManager.shared.isPoweredOn
 
     let top = NSStackView()
     top.orientation = .horizontal
@@ -417,15 +422,12 @@ final class DropdownContentView: NSView {
     column.addArrangedSubview(top)
     top.translatesAutoresizingMaskIntoConstraints = false
     top.widthAnchor.constraint(equalTo: column.widthAnchor).isActive = true
-    if let error = bluetoothStore.peripheralOperationError[peripheral.id] {
-      // Wrapping label pinned to the column width, so it wraps (instead of
-      // truncating) without depending on a hand-computed max-layout width.
-      let errorLabel = NSTextField(wrappingLabelWithString: error)
-      errorLabel.font = .systemFont(ofSize: 11)
-      errorLabel.textColor = .systemRed
-      errorLabel.translatesAutoresizingMaskIntoConstraints = false
-      column.addArrangedSubview(errorLabel)
-      errorLabel.widthAnchor.constraint(equalTo: column.widthAnchor).isActive = true
+    if let error {
+      addWrappingCaption(error, color: .systemRed, to: column)
+    } else if showsPowerCycleHint {
+      addWrappingCaption(
+        String(localized: "Switch it off and on to connect"), color: .secondaryLabelColor,
+        to: column)
     }
 
     switch state {
@@ -466,9 +468,13 @@ final class DropdownContentView: NSView {
         ? String(localized: "\(peripheral.name), pairing")
         : String(localized: "\(peripheral.name), waiting for the other Mac")
     case .releasing: stateLabel = String(localized: "\(peripheral.name), sending")
-    case .disconnected: stateLabel = peripheral.name
+    case .disconnected:
+      stateLabel =
+        showsPowerCycleHint
+        ? String(localized: "\(peripheral.name), switch it off and on to connect")
+        : peripheral.name
     }
-    if let error = bluetoothStore.peripheralOperationError[peripheral.id] {
+    if let error {
       row.setAccessibilityLabel(String(localized: "\(stateLabel), error: \(error)"))
     } else {
       row.setAccessibilityLabel(stateLabel)
@@ -553,6 +559,17 @@ final class DropdownContentView: NSView {
     label.lineBreakMode = .byTruncatingTail
     label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     return label
+  }
+
+  /// Wrapping label pinned to the column width, so it wraps (instead of
+  /// truncating) without depending on a hand-computed max-layout width.
+  private func addWrappingCaption(_ string: String, color: NSColor, to column: NSStackView) {
+    let label = NSTextField(wrappingLabelWithString: string)
+    label.font = .systemFont(ofSize: 11)
+    label.textColor = color
+    label.translatesAutoresizingMaskIntoConstraints = false
+    column.addArrangedSubview(label)
+    label.widthAnchor.constraint(equalTo: column.widthAnchor).isActive = true
   }
 
   private func caption(_ string: String, color: NSColor) -> NSTextField {

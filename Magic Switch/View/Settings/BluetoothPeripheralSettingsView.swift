@@ -194,6 +194,7 @@ private struct PeripheralRowView: View {
   @ObservedObject private var store = BluetoothPeripheralStore.shared
   @ObservedObject private var networkStore = NetworkDeviceStore.shared
   @ObservedObject private var pairing = PairingStore.shared
+  @ObservedObject private var bluetooth = BluetoothManager.shared
 
   private var connectionState: PeripheralConnectionState {
     store.connectionState(for: peripheral.id)
@@ -286,6 +287,13 @@ private struct PeripheralRowView: View {
       Text(error)
         .font(.system(size: 9))
         .foregroundColor(.red)
+        .lineLimit(1)
+    } else if showConnectionStatus, connectionState == .disconnected,
+      store.awaitingReconnect.contains(peripheral.id), bluetooth.isPoweredOn
+    {
+      Text("Switch it off and on to connect")
+        .font(.system(size: 9))
+        .foregroundColor(.secondary)
         .lineLimit(1)
     }
   }
