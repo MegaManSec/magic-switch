@@ -646,6 +646,10 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
   /// unreachable-looking peer gets a peripheral grabbed back.
   private func reclaimPeripheralsAfterWake() {
     lastWake = Date()
+    for (id, armedAt) in reconnectWatchlist
+    where lastWake.timeIntervalSince(armedAt) > Constants.reconnectMaxWindow {
+      disarmReconnect(id, reason: "ran out while asleep")
+    }
     let connected = connectedBeforeSleep
     let released = peripheralsReleasedForSleep
     connectedBeforeSleep = []
