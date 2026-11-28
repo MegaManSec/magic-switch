@@ -1520,7 +1520,7 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
       } else {
         queuedPairs.append(request)
       }
-      Log.bluetooth.notice("Pairing queued for \(peripheral.name)")
+      Log.bluetooth.notice("Pairing queued for \(peripheral.name) (\(peripheral.id))")
       return
     }
     guard let devicePair = IOBluetoothDevicePair(device: request.device) else {
@@ -1548,7 +1548,7 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
       }
       let pairResult = devicePair.start()
       guard pairResult != kIOReturnSuccess else {
-        Log.bluetooth.notice("Pairing started for \(peripheral.name)")
+        Log.bluetooth.notice("Pairing started for \(peripheral.name) (\(peripheral.id))")
         return
       }
       Log.bluetooth.error(
@@ -1838,7 +1838,8 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
 
   private func logPairingProgress(_ sender: Any!, _ step: String) {
     guard let device = (sender as? IOBluetoothDevicePair)?.device() else { return }
-    Log.bluetooth.notice("Pairing progress for \(device.resolvedName): \(step)")
+    Log.bluetooth.notice(
+      "Pairing progress for \(device.resolvedName) (\(device.addressString ?? "?")): \(step)")
   }
 
   /// `IOBluetoothDevicePairDelegate` callback. Open the actual connection here
@@ -1895,7 +1896,7 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
       //
       // The bond exists again, so a failure from here on is a failure to
       // connect, not a pairing the user has to rebuild.
-      Log.bluetooth.notice("Pairing finished for \(device.resolvedName)")
+      Log.bluetooth.notice("Pairing finished for \(device.resolvedName) (\(address))")
       self.bondsAwaitingRepair.remove(address)
       self.bluetoothQueue.async { [weak self] in
         guard let self = self else { return }
@@ -2228,7 +2229,7 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
       return
     }
     Log.bluetooth.error(
-      "Connecting \(name) timed out after \(Int(Constants.pairTimeout))s")
+      "Connecting \(name) (\(address)) timed out after \(Int(Constants.pairTimeout))s")
     // The attempt is over; supersede it so a Bluetooth-queue block still
     // queued behind a blocking open can't start a pair with no watchdog.
     _ = beginConnectAttempt(for: address)
