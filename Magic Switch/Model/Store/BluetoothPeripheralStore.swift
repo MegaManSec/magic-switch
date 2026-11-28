@@ -955,7 +955,7 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
       } else {
         // No peer to ask — pair it to this Mac directly over Bluetooth.
         connectPeripheral(peripheral)
-        armTakeReconnect(peripheral.id)
+        if Self.retriesWithoutPeer(blocker) { armTakeReconnect(peripheral.id) }
       }
     case .connecting, .releasing:
       break  // handoff in flight
@@ -1034,7 +1034,9 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
       device.isActive || networkStore.isReachable(device.id)
     else {
       connectPeripheral(peripheral)
-      armTakeReconnect(peripheral.id)
+      if Self.retriesWithoutPeer(networkStore.switchBlocker()) {
+        armTakeReconnect(peripheral.id)
+      }
       return
     }
 
@@ -2312,6 +2314,15 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
       return
     }
     armTakeReconnect(id, peerMayStillBeReleasing: peerMayStillBeReleasing)
+  }
+
+  /// Whether a take that can't ask the peer keeps retrying: only with no other
+  /// Mac set up, or a trusted one that's unreachable.
+  private static func retriesWithoutPeer(_ blocker: SwitchBlocker?) -> Bool {
+    switch blocker {
+    case .noOtherMac?, .unreachable?: return true
+    case .notPaired?, .pendingTrust?, nil: return false
+    }
   }
 
   /// `armReconnect` for an attempt the user started, restarting its
