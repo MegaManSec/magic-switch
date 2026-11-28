@@ -955,6 +955,7 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
       } else {
         // No peer to ask — pair it to this Mac directly over Bluetooth.
         connectPeripheral(peripheral)
+        armTakeReconnect(peripheral.id)
       }
     case .connecting, .releasing:
       break  // handoff in flight
@@ -1033,6 +1034,7 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
       device.isActive || networkStore.isReachable(device.id)
     else {
       connectPeripheral(peripheral)
+      armTakeReconnect(peripheral.id)
       return
     }
 
