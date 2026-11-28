@@ -41,7 +41,7 @@ When macOS asks, allow **Bluetooth** and **Local Network** (only macOS 15 and la
 
 Install Magic Switch on both Macs. Steps 2 and 3 happen on both; steps 1, 4 and 5 on just one.
 
-1. **Pair your peripherals with one Mac.** In **System Settings → Bluetooth**, pair your Magic Keyboard, Trackpad or Mouse with one of the Macs as usual. Don't pair them with the other Mac as well: it gets them in step 5.
+1. **Pair your peripherals with one Mac.** In **System Settings → Bluetooth**, pair your Magic Keyboard, Trackpad or Mouse with one of the Macs as usual. Don't also pair them with the other Mac: that can break this Mac's pairing, and the other Mac pairs each one itself the first time it takes it.
 
 2. **Link the two Macs.** Click the Magic Switch menu-bar icon → **Settings → Pairing**. Click **Generate Code** on one Mac, then **Enter Code** on the other and type the same code. Both Macs then show the same eight-character fingerprint. If they don't, the code was mistyped.
 
@@ -125,7 +125,7 @@ open -g "magicswitch://switch?peripheral=trackpad&direction=take"   # just the t
 open -g "magicswitch://switch?peripheral=trackpad&peripheral=mouse" # repeat peripheral= for several
 ```
 
-- `peripheral` (repeatable): a MAC address (`aa-bb-cc-dd-ee-ff`), a type (`keyboard`, `mouse`, `trackpad`, `headphones`, `airpods`, `microphone`), or a device name. Leave it out for every registered peripheral.
+- `peripheral` (repeatable): a MAC address (`aa-bb-cc-dd-ee-ff`), a type (`keyboard`, `mouse`, `trackpad`, `headphones`, `airpods`, `microphone`; a peripheral's icon on the Peripherals tab shows its type, and clicking the icon changes it), or a device name in any case. Leave it out for every registered peripheral.
 - `direction`: `take` (to this Mac), `send` (to the other Mac), or `toggle` (the default, like a menu click). Bind `take` and `send` to hotkeys: repeating one does nothing once the peripherals are there.
 
 Run it on the Mac that should act; `-g` keeps your current app focused. `take` works even while the other Mac is asleep or offline. Errors show up as notifications.
@@ -136,11 +136,11 @@ Run it on the Mac that should act; `-g` keeps your current app focused. `take` w
 
 - **Open at Login** (macOS 13 and later).
 - **Connect over Bluetooth when the network can't**: see [If the Macs can't find each other](#if-the-macs-cant-find-each-other).
-- **Release peripherals when this Mac sleeps** (on by default): closing or sleeping this Mac hands its peripherals to your other Mac, or frees them for it, instead of leaving them waiting for a sleeping Mac. If both Macs end up asleep, freed peripherals belong to neither and need switching off and on. Turned off, peripherals stay paired with this Mac while it sleeps, and the other Mac needs the off-and-on instead.
+- **Release peripherals when this Mac sleeps** (on by default): closing or sleeping this Mac hands its peripherals to your other Mac, or frees them for it, instead of leaving them waiting for a sleeping Mac. If both Macs end up asleep, freed peripherals belong to neither and may need a key press right after waking, or switching off and on. Turned off, peripherals stay paired with this Mac while it sleeps, and the other Mac needs the off-and-on instead.
 - **Reconnect peripherals if they drop** (on by default): the 10-minute retries in [If a peripheral won't connect](#if-a-peripheral-wont-connect).
 - **Switch peripherals without unpairing them** (off by default): reconnect peripherals instead of pairing them again, for ones that stay paired with both Macs at once. Leave it off with Apple's Magic keyboards, trackpads and mice: with it on, they go back to the last Mac they used.
 - **Keyboard Shortcuts**: send, take or toggle every peripheral. A take shortcut works even while the other Mac is asleep.
-- **Take Peripherals When a Display Connects**: mark your desk's display, and connecting this Mac to it takes your peripherals over, as in the [example](#example). Click the sunrise button on its row to have waking up while connected count too.
+- **Take Peripherals When a Display Connects**: mark your desk's display, and connecting this Mac to it takes your peripherals over, as in the [example](#example); so does starting Magic Switch while it's connected. Click the sunrise button on its row to have waking up while connected count too.
 - **Updates**: see [Updates](#updates).
 
 <p align="center">
@@ -168,9 +168,9 @@ Run it on the Mac that should act; `-g` keeps your current app focused. `take` w
 
 ## Updates
 
-The Mac App Store keeps its copy up to date. Other copies update themselves with [Sparkle](https://sparkle-project.org): about once a day Magic Switch checks this repo's [latest release](https://github.com/MegaManSec/magic-switch/releases/latest), with no account or telemetry, downloads any newer version, and installs it when Magic Switch quits. To install it sooner, click **Update Available** in the menu or in **Settings → Other → Updates**; the circular arrow next to the version checks right away. Turn off **Download and install updates automatically** to see the release notes first, or **Check for updates automatically** to stop checking.
+The Mac App Store keeps its copy up to date. Other copies update themselves with [Sparkle](https://sparkle-project.org): about once a day Magic Switch checks this repo's [latest release](https://github.com/MegaManSec/magic-switch/releases/latest), with no account or telemetry, downloads any newer version, and installs it when Magic Switch quits. To install it sooner, click **Update Available** in the menu, or the new version number in **Settings → Other → Updates**; the circular arrow next to the version checks right away. Turn off **Download and install updates automatically** to see the release notes first, or **Check for updates automatically** to stop checking. After an update, a notification shows what's new.
 
-An update installs only if its feed and disk image are signed with this project's update key, or, should that key ever change, with this project's Apple Developer ID.
+An update installs only if its feed and disk image are signed with this project's update key; should that key ever change, a disk image signed with this project's Apple Developer ID is accepted instead.
 
 ## Developer notes
 
