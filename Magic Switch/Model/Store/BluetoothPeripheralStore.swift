@@ -221,8 +221,7 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
   @Published private(set) var peripheralOperationError: [String: String] = [:]
 
   /// Peripherals the watcher is still bringing back on a prior claim after a
-  /// failed attempt or a drop; the menu and the Peripherals tab say to switch
-  /// one off and on while it's disconnected. Main-only.
+  /// failed attempt or a drop. Main-only.
   @Published private(set) var awaitingReconnect: Set<String> = []
 
   /// Peripherals whose connect attempt failed, or that dropped off this Mac,
@@ -232,6 +231,7 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
   private var isBluetoothOn: Bool {
     IOBluetoothHostController.default().powerState != kBluetoothHCIPowerStateOFF
   }
+
   /// Per-peripheral fade timers for `peripheralOperationError`.
   private var peripheralErrorTimers: [String: DispatchSourceTimer] = [:]
 
@@ -2162,7 +2162,7 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
       // to get it back. `armReconnect` no-ops when the feature is off or the
       // peripheral isn't registered to us.
       self.armReconnect(address)
-      self.noteReconnectNeedsUser(address)
+      if self.isBluetoothOn { self.noteReconnectNeedsUser(address) }
     }
   }
 

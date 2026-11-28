@@ -164,6 +164,8 @@ final class DropdownContentView: NSView {
     #endif
     PairingStore.shared.objectWillChange
       .sink { [weak self] _ in self?.scheduleSync() }.store(in: &cancellables)
+    BluetoothManager.shared.objectWillChange
+      .sink { [weak self] _ in self?.scheduleSync() }.store(in: &cancellables)
   }
 
   @available(*, unavailable)
