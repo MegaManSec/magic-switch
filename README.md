@@ -63,7 +63,7 @@ Install Magic Switch on both Macs. Steps 2 and 3 happen on both; steps 1, 4 and 
      <em>Macs tab: pick the other Mac, sync peripherals to it, and check it's reachable.</em>
    </p>
 
-4. **Register your peripherals.** On the **Peripherals** tab of the Mac from step 1, click **+** beside each peripheral you want Magic Switch to move.
+4. **Register your peripherals.** On the **Peripherals** tab of the Mac from step 1, click **+** beside each peripheral you want Magic Switch to move. A keyboard that needs a code typed on it each time it switches says so in its row; see [Older keyboards that need a code](#older-keyboards-that-need-a-code).
 
    <p align="center">
      <img src="docs/assets/peripheral-tab.png" alt="Peripherals tab showing registered and available peripherals" width="600"><br>
@@ -136,7 +136,7 @@ Run it on the Mac that should act; `-g` keeps your current app focused. `take` w
 - **Connect over Bluetooth when the network can't**: see [If the Macs can't find each other](#if-the-macs-cant-find-each-other).
 - **Release peripherals when this Mac sleeps** (on by default; "…sleeps or shuts down" on a Mac laptop): closing or sleeping this Mac hands its peripherals to your other Mac, or frees them for it, instead of leaving them waiting for a sleeping Mac. A Mac laptop also hands them over as it shuts down, if your other Mac is awake to take them. A desktop Mac keeps them when it shuts down, so it has them at the login window when it starts up. If both Macs end up asleep, freed peripherals belong to neither and may need a key press right after waking, or switching off and on. Turned off, peripherals stay paired with this Mac while it sleeps or is off, and the other Mac needs the off-and-on instead.
 - **Reconnect peripherals if they drop** (on by default): the 10-minute retries in [If a peripheral won't connect](#if-a-peripheral-wont-connect).
-- **Switch peripherals without unpairing them** (off by default): reconnect peripherals instead of pairing them again, for ones that stay paired with both Macs at once. Leave it off with Apple's Magic keyboards, trackpads and mice: with it on, they go back to the last Mac they used.
+- **Switch peripherals without unpairing them** (off by default): reconnect peripherals instead of pairing them again, for ones that stay paired with both Macs at once. Leave it off with Apple's Magic keyboards, trackpads and mice, and older Apple keyboards: with it on, they go back to the last Mac they used.
 - **Keyboard Shortcuts**: send, take or toggle every peripheral. A take shortcut works even while the other Mac is asleep.
 - **Take Peripherals When a Display Connects**: mark your desk's display, and connecting this Mac to it takes your peripherals over, as in the [example](#example); so does starting Magic Switch while it's connected. Click the sunrise button on its row to have waking up while connected count too.
 - **Updates**: see [Updates](#updates).
@@ -157,9 +157,25 @@ Run it on the Mac that should act; `-g` keeps your current app focused. `take` w
   <em>The <strong>+</strong> sheet shows this Mac's address and port, to enter on the other Mac.</em>
 </p>
 
+## Older keyboards that need a code
+
+Older keyboards, such as Apple's Wireless Keyboard that runs on AA batteries, use an older kind of Bluetooth pairing that only finishes once a code is typed on the keyboard itself, and Magic Switch pairs a peripheral again on every switch. When the keyboard needs the code, the Mac pairing it shows a window: type **0** on the keyboard, then press Return. Nothing appears on screen while you type. Once the keyboard connects, the window says so and closes. The window can't appear over the lock screen, so if that Mac is locked, just type 0 and press Return. Once a keyboard has asked for the code, its row in the Peripherals tab says **Needs a code to switch**.
+
+<p align="center">
+  <img src="docs/assets/pairing-code.png" alt="The window asking to type 0 on the keyboard, then press Return" width="318">
+</p>
+
+- If a switch doesn't finish, click the keyboard in the menu on the Mac you want it on. That Mac shows the window again when the keyboard asks for the code.
+- In a switch with other peripherals, the others connect first.
+- When a Mac sleeps, it keeps such a keyboard paired unless your other Mac can take it right then, so closing a lid doesn't leave you typing the code on wake.
+- If no window ever appears and the keyboard won't connect, set its type to **Keyboard** in the Peripherals tab.
+- None of this applies to Magic keyboards, trackpads or mice, or to headphones: they pair without a code.
+- This older pairing is weak. Someone nearby with specialised equipment who records a pairing can read what you type until the next one, and every switch is a new pairing. For sensitive work, use a newer keyboard.
+
 ## Troubleshooting
 
 - **A peripheral won't connect**: see [If a peripheral won't connect](#if-a-peripheral-wont-connect).
+- **An older keyboard asks for a code each time it switches**: see [Older keyboards that need a code](#older-keyboards-that-need-a-code).
 - **A Mac is greyed out**: it's asleep, off the network or out of range, or Magic Switch isn't running on it. **Ping** on the **Macs** tab tests the connection.
 - **A switch failed and nothing said so**: notifications are probably off. **Settings → Other** warns when they are; turn them on under System Settings → Notifications → Magic Switch.
 - Otherwise, check that both Macs show **Paired** on the **Pairing** tab, that Bluetooth is on, and that Bluetooth and Local Network are allowed under System Settings → Privacy & Security.
