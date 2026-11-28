@@ -71,6 +71,27 @@ enum OutgoingFailure: Error {
     }
   }
 
+  /// Whether the request reached the peer, which may have acted on it: only
+  /// failures after the handshake.
+  var reachedPeer: Bool {
+    switch self {
+    case .remoteOperationFailed, .invalidResponse, .bodyFailed:
+      return true
+    default:
+      return false
+    }
+  }
+
+  /// Whether the peer answered, so it has finished acting on the request.
+  var peerReplied: Bool {
+    switch self {
+    case .remoteOperationFailed, .invalidResponse:
+      return true
+    default:
+      return false
+    }
+  }
+
   /// Whether the attempt failed before the peer could have acted on the
   /// request, so another route may still deliver it.
   var permitsFallback: Bool {
@@ -171,6 +192,9 @@ final class OutgoingConnection {
   /// Covers a GATT connect, service discovery, and subscription as well as the
   /// handshake.
   private static let bluetoothConnectionTimeout: TimeInterval = 10
+  /// The longest a command can take to reach the peer: a network route, then
+  /// the Bluetooth one.
+  static let maxDialTime = connectionTimeout + bluetoothConnectionTimeout
   /// Upper bound on `body` execution after the handshake completes.
   /// Receivers that don't respond (or peers that don't recognize a newer
   /// opcode and don't reply OP_FAILED — i.e. anything older than the
