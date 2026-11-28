@@ -219,6 +219,19 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
   /// Set on a switch failure; fades after 5s, or sooner when `setConnectionState`
   /// sees the next attempt (`.connecting`) or success (`.connected`).
   @Published private(set) var peripheralOperationError: [String: String] = [:]
+
+  /// Peripherals the watcher is still bringing back on a prior claim after a
+  /// failed attempt or a drop. Main-only.
+  @Published private(set) var awaitingReconnect: Set<String> = []
+
+  /// Peripherals whose connect attempt failed, or that dropped off this Mac,
+  /// since the watcher took them on; see `awaitingReconnect`. Main-only.
+  private var reconnectNeedsUser: Set<String> = []
+
+  private var isBluetoothOn: Bool {
+    IOBluetoothHostController.default().powerState != kBluetoothHCIPowerStateOFF
+  }
+
   /// Per-peripheral fade timers for `peripheralOperationError`.
   private var peripheralErrorTimers: [String: DispatchSourceTimer] = [:]
 
@@ -1556,6 +1569,7 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
                 localized:
                   "Couldn't connect \(peripheral.name). It may be off, out of range, or connected to your other Mac."
               ),
+            suggestPowerCycle: true,
             attempt: attempt
           )
           return
@@ -2169,6 +2183,7 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
       // to get it back. `armReconnect` no-ops when the feature is off or the
       // peripheral isn't registered to us.
       self.armReconnect(address)
+      if self.isBluetoothOn { self.noteReconnectNeedsUser(address) }
     }
   }
 
@@ -2262,11 +2277,12 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
   private func failConnectAttempt(
     id: String, name: String, inline: String,
     notifyTitle: String = String(localized: "Pairing Failed"), notifyBody: String,
-    notify: Bool = true,
+    notify: Bool = true, suggestPowerCycle: Bool = false,
     attempt: UInt64?
   ) {
     DispatchQueue.main.async {
       if let attempt, !self.isCurrentAttempt(attempt, for: id) { return }
+      if self.isBluetoothOn { self.noteReconnectNeedsUser(id) }
       // A missing flag means the watchdog already consumed it — the timeout
       // was reported (or deliberately silenced) for this same attempt, so a
       // late-arriving failure must not stack a second announcement on top,
@@ -2285,7 +2301,9 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
       guard notify else { return }
       NotificationManager.showNotification(
         title: bondWasReset ? String(localized: "Pairing Was Reset") : notifyTitle,
-        body: bondWasReset ? Self.bondResetBody(name) : self.retryNote(notifyBody, for: id),
+        body: bondWasReset
+          ? Self.bondResetBody(name)
+          : self.retryNote(notifyBody, for: id, suggestPowerCycle: suggestPowerCycle),
         identifier: "pair-failed-\(id)"
       )
     }
@@ -2398,6 +2416,7 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
     // The attempt is over; supersede it so a Bluetooth-queue block still
     // queued behind a blocking open can't start a pair with no watchdog.
     _ = beginConnectAttempt(for: address)
+    noteReconnectNeedsUser(address)
     // The teardown's `?? false` matters here for the same reason as in
     // `failConnectAttempt`: an absent flag means another failure path already
     // consumed it — atomically with cancelling this timer — so a straggling
@@ -2426,7 +2445,7 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
           String(
             localized:
               "Couldn't pair \(name) in time. It may be off, out of range, or connected to your other Mac."
-          ), for: address),
+          ), for: address, suggestPowerCycle: true),
       identifier: bondWasReset ? "pair-failed-\(address)" : "pair-timeout-\(address)"
     )
   }
@@ -2473,6 +2492,7 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
     guard autoReconnect, peripherals.contains(where: { $0.id == id }) else { return }
     if reconnectWatchlist[id] == nil {
       reconnectWatchlist[id] = Date()
+      reconnectNeedsUser.remove(id)
       if adoption { adoptionProgress[id] = AdoptionProgress() }
       Log.bluetooth.notice("Auto-reconnect: watching \(id)\(adoption ? " (adoption)" : "")")
       // If the timer is mid-interval, pull the next probe forward so this
@@ -2484,7 +2504,9 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
       // entry armed as adoption upgrades it: from here on, a live peer
       // answering "not holding" no longer stands the watcher down.
       adoptionProgress.removeValue(forKey: id)
+      reconnectNeedsUser.remove(id)
     }
+    refreshAwaitingReconnect()
     startReconnectTimerIfNeeded()
   }
 
@@ -2579,10 +2601,30 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
   private static var retryMinutes: Int { Int(Constants.reconnectMaxWindow / 60) }
 
   /// Tells the user a failure isn't final while the watcher still has `id`.
-  private func retryNote(_ body: String, for id: String) -> String {
+  /// `suggestPowerCycle` adds the off-and-on advice, for a body without it.
+  private func retryNote(_ body: String, for id: String, suggestPowerCycle: Bool = false)
+    -> String
+  {
     guard reconnectWatchlist[id] != nil else { return body }
+    guard suggestPowerCycle else {
+      return String(
+        localized: "\(body) Magic Switch keeps trying for up to \(Self.retryMinutes) minutes.")
+    }
     return String(
-      localized: "\(body) Magic Switch keeps trying for up to \(Self.retryMinutes) minutes.")
+      localized:
+        "\(body) Switch it off and on: Magic Switch keeps trying for up to \(Self.retryMinutes) minutes."
+    )
+  }
+
+  private func noteReconnectNeedsUser(_ id: String) {
+    reconnectNeedsUser.insert(id)
+    refreshAwaitingReconnect()
+  }
+
+  private func refreshAwaitingReconnect() {
+    let ids = Set(reconnectWatchlist.keys).subtracting(adoptionProgress.keys)
+      .intersection(reconnectNeedsUser)
+    if ids != awaitingReconnect { awaitingReconnect = ids }
   }
 
   /// Stop watching `id` — it connected, moved to the peer, was removed, or
@@ -2598,7 +2640,9 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
     adoptionProgress.removeValue(forKey: id)
     takeArmed.remove(id)
     peerReleaseDeadlines.removeValue(forKey: id)
+    reconnectNeedsUser.remove(id)
     guard reconnectWatchlist.removeValue(forKey: id) != nil else { return }
+    refreshAwaitingReconnect()
     if let reason { Log.bluetooth.notice("Auto-reconnect: stopped watching \(id) (\(reason))") }
     if reconnectWatchlist.isEmpty { stopReconnectTimer() }
   }
@@ -2733,6 +2777,8 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
       reconnectInFlight.removeAll()
       adoptionProgress.removeAll()
       takeArmed.removeAll()
+      reconnectNeedsUser.removeAll()
+      refreshAwaitingReconnect()
       stopReconnectTimer()
       return
     }
@@ -2748,8 +2794,7 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
       if now.timeIntervalSince(armedAt) > Constants.reconnectMaxWindow {
         Log.bluetooth.notice("Auto-reconnect: giving up on \(peripheral.name)")
         if takeArmed.contains(id),
-          !wasAsleep(at: armedAt.addingTimeInterval(Constants.reconnectMaxWindow)),
-          IOBluetoothHostController.default().powerState != kBluetoothHCIPowerStateOFF
+          !wasAsleep(at: armedAt.addingTimeInterval(Constants.reconnectMaxWindow)), isBluetoothOn
         {
           NotificationManager.showNotification(
             title: String(localized: "Couldn't Connect"),

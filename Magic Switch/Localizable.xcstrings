@@ -74,6 +74,23 @@
         }
       }
     },
+    "%@ Switch it off and on: Magic Switch keeps trying for up to %lld minutes." : {
+      "comment" : "Appended to a failure body while the reconnect watcher still retries; %1$@ is the failure sentence, %2$lld the retry window in minutes",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ Switch it off and on: Magic Switch keeps trying for up to %2$lld minutes."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ Apágalo y enciéndelo: Magic Switch seguirá intentándolo hasta %2$lld minutos."
+          }
+        }
+      }
+    },
     "%@ connected — switching your peripherals to this Mac." : {
       "localizations" : {
         "es" : {
@@ -370,6 +387,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@, enviando"
+          }
+        }
+      }
+    },
+    "%@, switch it off and on to connect" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, apágalo y enciéndelo para conectarlo"
           }
         }
       }
@@ -2867,6 +2894,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Falló el cambio."
+          }
+        }
+      }
+    },
+    "Switch it off and on to connect" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apágalo y enciéndelo para conectarlo"
           }
         }
       }
