@@ -65,6 +65,9 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
     /// keeps a peer that vanished in the same instant from delaying sleep more
     /// than briefly. Stays well inside the OS's ~30s power-handler watchdog.
     static let sleepHandoffAckTimeout: TimeInterval = 3
+    /// How long a shutdown waits for the peer to answer a ping before it
+    /// keeps the peripherals paired here instead of handing them off.
+    static let shutdownPingTimeout: TimeInterval = 3
     /// How often the auto-reconnect watcher pages a dropped peripheral to see
     /// whether it's back (`answersPage`); only one that answers gets a connect
     /// attempt. A short, *constant* cadence is deliberate: the watcher exists
@@ -609,14 +612,7 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
         else { continue }
         connectedIDs.append(peripheral.id)
         guard shouldRelease else { continue }
-        if keepPairingsOnSwitch {
-          beginReleaseLease(peripheral.id)
-          _ = device.closeConnection()
-        } else if device.responds(to: Selector(("remove"))) {
-          device.perform(Selector(("remove")))
-        } else {
-          _ = device.closeConnection()
-        }
+        releaseForHandoff(device, id: peripheral.id)
         releasedIDs.append(peripheral.id)
       }
     }
@@ -653,6 +649,76 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
       }
       _ = ackWait.wait(timeout: .now() + Constants.sleepHandoffAckTimeout)
     }
+  }
+
+  /// Runs (on main) as the system shuts down, holding the shutdown until it
+  /// returns. Hands the peripherals held here to the peer like
+  /// `prepareForSleep`, but only once the peer answers a ping: with no Mac to
+  /// take them they stay paired here, so they reconnect at startup, before
+  /// Magic Switch runs.
+  func handOffForShutdown() {
+    let networkStore = NetworkDeviceStore.shared
+    guard releaseOnSleep, PairingStore.shared.isPaired,
+      let peer = networkStore.networkDevices.first, peer.pendingFingerprint == nil
+    else { return }
+    let registered = peripherals
+    let held = bluetoothQueue.sync {
+      registered.filter { IOBluetoothDevice(addressString: $0.id)?.isConnected() == true }
+    }
+    guard !held.isEmpty,
+      Self.waitForReply(
+        timeout: Constants.shutdownPingTimeout,
+        { reply in
+          networkStore.executeCommand(
+            .ping, on: peer, countsTowardRateLimit: false, completion: reply)
+        })
+    else { return }
+    var releasedIDs: [String] = []
+    bluetoothQueue.sync {
+      for peripheral in held {
+        guard let device = IOBluetoothDevice(addressString: peripheral.id),
+          device.isConnected()
+        else { continue }
+        releaseForHandoff(device, id: peripheral.id)
+        releasedIDs.append(peripheral.id)
+      }
+    }
+    guard !releasedIDs.isEmpty else { return }
+    Log.bluetooth.notice("Before shutdown: handing \(releasedIDs.count) to \(peer.name)")
+    _ = Self.waitForReply(timeout: Constants.sleepHandoffAckTimeout) { reply in
+      networkStore.executeAdoptReleased(addresses: releasedIDs, on: peer, completion: reply)
+    }
+  }
+
+  /// Lets go of `device` for a handoff: closes the connection in keep-pairings
+  /// mode, otherwise removes the pairing. Call on `bluetoothQueue`.
+  private func releaseForHandoff(_ device: IOBluetoothDevice, id: String) {
+    if keepPairingsOnSwitch {
+      beginReleaseLease(id)
+      _ = device.closeConnection()
+    } else if device.responds(to: Selector(("remove"))) {
+      device.perform(Selector(("remove")))
+    } else {
+      _ = device.closeConnection()
+    }
+  }
+
+  /// Blocks until `send` replies or `timeout` passes, and returns whether it
+  /// replied with success. `send` must reply off the calling queue.
+  private static func waitForReply(
+    timeout: TimeInterval,
+    _ send: (@escaping (Result<Void, OutgoingFailure>) -> Void) -> Void
+  ) -> Bool {
+    let replied = DispatchSemaphore(value: 0)
+    var result: Result<Void, OutgoingFailure>?
+    send { reply in
+      result = reply
+      replied.signal()
+    }
+    guard replied.wait(timeout: .now() + timeout) == .success, case .success? = result else {
+      return false
+    }
+    return true
   }
 
   /// Runs (on main) from `SleepMonitor` after wake. When auto-reconnect is on,

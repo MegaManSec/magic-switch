@@ -143,7 +143,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
     _ sender: NSApplication
   ) -> NSApplication.TerminateReply {
     if quitFromStatusBarMenu { return .terminateNow }
-    if Self.isSystemInitiatedQuit() { return .terminateNow }
+    if Self.isSystemInitiatedQuit() {
+      if Self.quitReason == kAEShutDown { bluetoothStore.handOffForShutdown() }
+      return .terminateNow
+    }
     if Self.isExternalQuitRequest() { return .terminateNow }
     // Close the Settings window and its sheets. Sparkle's windows are left
     // for the user to close, because closing them in code skips Sparkle's
@@ -163,16 +166,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
   /// Without this check we'd block the system from quitting us during
   /// shutdown, which can hang the logout flow.
   private static func isSystemInitiatedQuit() -> Bool {
-    guard let event = NSAppleEventManager.shared().currentAppleEvent,
-      let reason = event.attributeDescriptor(forKeyword: AEKeyword(kAEQuitReason))?
-        .enumCodeValue
-    else { return false }
+    guard let reason = quitReason else { return false }
     return reason == kAELogOut
       || reason == kAEReallyLogOut
       || reason == kAEShowRestartDialog
       || reason == kAEShowShutdownDialog
       || reason == kAERestart
       || reason == kAEShutDown
+  }
+
+  /// The current AppleEvent's quit reason, such as `kAEShutDown`.
+  private static var quitReason: OSType? {
+    NSAppleEventManager.shared().currentAppleEvent?
+      .attributeDescriptor(forKeyword: AEKeyword(kAEQuitReason))?.enumCodeValue
   }
 
   /// True when another app sent the quit AppleEvent. The Dock's Quit doesn't
