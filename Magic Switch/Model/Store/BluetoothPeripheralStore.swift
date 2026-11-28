@@ -1,5 +1,6 @@
 import Foundation
 import IOBluetooth
+import IOKit.ps
 import SwiftUI
 
 /// Protocol defining the interface for Bluetooth peripheral management operations
@@ -651,21 +652,29 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
     }
   }
 
+  /// Whether this Mac hands its peripherals off as it shuts down: only a Mac
+  /// with a built-in battery.
+  static let handsOffAtShutdown: Bool = {
+    guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
+      let sources = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef]
+    else { return false }
+    return sources.contains { source in
+      let description =
+        IOPSGetPowerSourceDescription(info, source)?.takeUnretainedValue() as? [String: Any]
+      return description?[kIOPSTypeKey] as? String == kIOPSInternalBatteryType
+    }
+  }()
+
   /// Runs (on main) as the system shuts down, holding the shutdown until it
   /// returns. Hands the peripherals held here to the peer like
-  /// `prepareForSleep`, but only once the peer answers a ping: with no Mac to
-  /// take them they stay paired here, so they reconnect at startup, before
-  /// Magic Switch runs.
+  /// `prepareForSleep`, but only on a laptop (`handsOffAtShutdown`) and once
+  /// the peer answers a ping; otherwise they stay paired here.
   func handOffForShutdown() {
     let networkStore = NetworkDeviceStore.shared
-    guard releaseOnSleep, PairingStore.shared.isPaired,
-      let peer = networkStore.networkDevices.first, peer.pendingFingerprint == nil
-    else { return }
-    let registered = peripherals
-    let held = bluetoothQueue.sync {
-      registered.filter { IOBluetoothDevice(addressString: $0.id)?.isConnected() == true }
-    }
-    guard !held.isEmpty,
+    guard Self.handsOffAtShutdown, releaseOnSleep, PairingStore.shared.isPaired,
+      let peer = networkStore.networkDevices.first, peer.pendingFingerprint == nil,
+      peer.isActive || networkStore.isReachable(peer.id),
+      peripherals.contains(where: { connectionState(for: $0.id) == .connected }),
       Self.waitForReply(
         timeout: Constants.shutdownPingTimeout,
         { reply in
@@ -673,9 +682,10 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
             .ping, on: peer, countsTowardRateLimit: false, completion: reply)
         })
     else { return }
+    let registered = peripherals
     var releasedIDs: [String] = []
     bluetoothQueue.sync {
-      for peripheral in held {
+      for peripheral in registered {
         guard let device = IOBluetoothDevice(addressString: peripheral.id),
           device.isConnected()
         else { continue }
