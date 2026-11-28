@@ -88,7 +88,7 @@ Usually that's all you need to do, because Magic Switch is already trying to con
 - **a wake**: this Mac woke up, for what it had before sleeping and what an unreachable other Mac left behind;
 - **your other Mac going offline**: for what that Mac had.
 
-This needs **Settings → Other → Reconnect peripherals if they drop** on (the default) on this Mac. It never takes a peripheral your other Mac is using.
+After a failed attempt to bring a peripheral back, or a drop, its row in the menu says **Switch it off and on to connect** while Magic Switch keeps trying. This needs **Settings → Other → Reconnect peripherals if they drop** on (the default) on this Mac. It never takes a peripheral your other Mac is using.
 
 If the peripheral isn't back a few seconds after you switch it on, click it in the menu. That's needed once the 10 minutes are up, when **Reconnect peripherals if they drop** is off, and after a send, where the receiving Mac tries only once.
 
