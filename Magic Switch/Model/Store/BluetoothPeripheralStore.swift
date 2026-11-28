@@ -1755,7 +1755,7 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
     }
     if pairSettling || pendingPairs.keys.contains(where: { $0 != id }) {
       let rank = { (key: String) in
-        (self.needsTypedCode(key) ? 2 : 0) + (self.pairTimeoutShouldAnnounce[key] == true ? 0 : 1)
+        (self.pairTimeoutShouldAnnounce[key] == true ? 0 : 2) + (self.needsTypedCode(key) ? 1 : 0)
       }
       let ownRank = rank(id)
       if let index = queuedPairs.firstIndex(where: { rank($0.peripheral.id) > ownRank }) {
@@ -1780,7 +1780,10 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
       return
     }
     devicePair.delegate = self
-    if let replaced = pendingPairs[id] { stopPair(replaced) }
+    if let replaced = pendingPairs[id] {
+      stopPair(replaced)
+      endCodeRequest(id)
+    }
     pendingPairs[id] = devicePair
     pendingPairAttempts[id] = attempt
 
