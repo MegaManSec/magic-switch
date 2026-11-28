@@ -2314,7 +2314,8 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
     armTakeReconnect(id, peerMayStillBeReleasing: peerMayStillBeReleasing)
   }
 
-  /// `armReconnect` for an attempt the user started; see `takeArmed`.
+  /// `armReconnect` for an attempt the user started, restarting its
+  /// `reconnectMaxWindow`; see `takeArmed`.
   /// `peerMayStillBeReleasing`: the peer's release failed, so keep watching
   /// through its "holding" answers for `Constants.peerReleaseGrace`. With
   /// auto-reconnect off there is no watcher, so `pollPeerRelease` stands in
@@ -2329,6 +2330,7 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
       }
       return
     }
+    reconnectWatchlist[id] = Date()
     takeArmed.insert(id)
     if peerMayStillBeReleasing { peerReleaseDeadlines[id] = deadline }
   }
