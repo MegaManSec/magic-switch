@@ -2581,7 +2581,9 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
       }
       if now.timeIntervalSince(armedAt) > Constants.reconnectMaxWindow {
         Log.bluetooth.notice("Auto-reconnect: giving up on \(peripheral.name)")
-        if takeArmed.contains(id) {
+        if takeArmed.contains(id),
+          IOBluetoothHostController.default().powerState != kBluetoothHCIPowerStateOFF
+        {
           NotificationManager.showNotification(
             title: String(localized: "Couldn't Connect"),
             body: String(
