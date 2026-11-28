@@ -154,6 +154,6 @@ annotate other-tab "#1E1E1E" 517 88 1915 47 \
 annotate menu "#25272A" 150 24 405 36 \
 "1 462 72 400 72
 2 330 172 288 172" \
-"1|Click a Mac — move all peripherals there
+"1|Click a Mac — move all peripherals between the two
 2|Click a peripheral — move just that one
  |✓ = it's on this Mac now · %% = its battery" 20
