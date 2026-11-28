@@ -82,7 +82,7 @@ A Magic keyboard, trackpad or mouse waits for the last Mac it used. If that Mac 
 
 Usually that's all you need to do, because Magic Switch is already trying to connect it. When a peripheral should come to this Mac but doesn't connect, this Mac looks for it every few seconds for 10 minutes and connects it as soon as it's back on. That happens after:
 
-- **a take**: this Mac took peripherals from your other Mac, from the menu, a keyboard shortcut, the URL scheme, or a marked display;
+- **a switch to this Mac**: from either Mac's menu, a keyboard shortcut, the URL scheme, or a marked display;
 - **a handoff at sleep**: your other Mac gave this Mac its peripherals as it went to sleep;
 - **a drop**: a peripheral dropped off this Mac;
 - **a wake**: this Mac woke up, for what it had before sleeping and what an unreachable other Mac left behind;
@@ -90,7 +90,7 @@ Usually that's all you need to do, because Magic Switch is already trying to con
 
 This needs **Settings → Other → Reconnect peripherals if they drop** on (the default) on this Mac. It never takes a peripheral your other Mac is using.
 
-If the peripheral isn't back a few seconds after you switch it on, click it in the menu. That's needed once the 10 minutes are up, when **Reconnect peripherals if they drop** is off, and after a send, where the receiving Mac tries only once.
+If the peripheral isn't back a few seconds after you switch it on, click it in the menu. That's needed once the 10 minutes are up, or when **Reconnect peripherals if they drop** is off.
 
 If your other Mac is awake but greyed out in the menu, Magic Switch can't ask it to let go, and switching the peripheral off and on just sends it back there. Fix the connection first: see [If the Macs can't find each other](#if-the-macs-cant-find-each-other).
 
@@ -109,8 +109,6 @@ The next morning you plug the MacBook into the display, and it tries to take the
 - **Menu → your other Mac**: move every peripheral between the two Macs. If they're here, they go there; if they're there, they come here.
 - **Menu → a peripheral**: move just that one. A checkmark marks what's on this Mac, with its battery level.
 - **Keyboard shortcuts**: record them under **Settings → Other → Keyboard Shortcuts** to send, take or toggle every peripheral from anywhere in macOS.
-
-Switch from the Mac you're moving to: click your other Mac in its menu, or press a take shortcut. That Mac keeps trying if a peripheral doesn't connect at first; after a send, the receiving Mac tries only once.
 
 The menu-bar icon shows a **warning triangle** when Magic Switch needs attention (hover for the reason), an **arrow** while peripherals move between Macs, a **bell** when the other Mac pings this one, and a **filled background** while peripherals are connected to this Mac.
 

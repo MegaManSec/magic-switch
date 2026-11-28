@@ -86,11 +86,11 @@ final class NetworkDeviceStore: ObservableObject, NetworkDeviceManageable {
   /// dropped packet clears on the retry rather than arming adoption.
   private static let fastRecheckDelay: TimeInterval = 3
 
-  /// Body-read timeout for the two commands whose receiver only acks after it
-  /// has actually finished (re-)pairing — `CONNECT_ALL` and `CONNECT_ONE` —
-  /// rather than acking on receipt: the receiver's per-peripheral deadline
-  /// plus room for the reply. Apart from the
-  /// releases below, every other command acks immediately and uses
+  /// Body-read timeout for the two commands whose receiver may only ack after
+  /// it has actually finished (re-)pairing — `CONNECT_ALL` and `CONNECT_ONE`,
+  /// when it won't keep retrying — rather than acking on receipt: the
+  /// receiver's per-peripheral deadline plus room for the reply. Apart from
+  /// the releases below, every other command acks immediately and uses
   /// `OutgoingConnection`'s 5s default.
   static let handoffBodyTimeout = BluetoothPeripheralStore.connectDeadline + 15
   /// Body-read timeout for `UNREGISTER_ALL` and `UNREGISTER_ONE`, whose

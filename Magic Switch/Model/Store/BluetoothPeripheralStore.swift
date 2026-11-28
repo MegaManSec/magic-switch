@@ -95,9 +95,9 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
     /// In keep-pairings mode, how long after a release this Mac keeps
     /// re-closing a macOS auto-reconnect of the kept bond so the peer can take.
     static let handoffReleaseLease: TimeInterval = 30
-    /// How long after a take's release fails the watcher (or, with
-    /// auto-reconnect off, `pollPeerRelease`) reads the peer's "holding" as a
-    /// release still finishing. `intentionalReleaseGrace` must cover this plus
+    /// How long after a take's release fails, or a send from the peer arrives,
+    /// the watcher (or, with auto-reconnect off, `pollPeerRelease`) reads the
+    /// peer's "holding" as a release still finishing. `intentionalReleaseGrace` must cover this plus
     /// `releaseDisconnectTimeout`.
     static let peerReleaseGrace: TimeInterval = 30
     /// Consecutive peer-absent `HOLDS_ONE` probes an *adoption* needs before
@@ -209,9 +209,9 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
   /// registry directly during that render never hears about the late value.
   @Published private(set) var batteryLevels: [String: Int] = [:]
 
-  /// One-shot waiters for handoff connect results. Incoming network commands
-  /// use these so they can acknowledge "connected" instead of merely
-  /// "connect attempt started".
+  /// One-shot waiters for handoff connect results, so an incoming network
+  /// command that waits for the outcome (see `acceptHandoff`) can acknowledge
+  /// "connected" instead of merely "connect attempt started".
   private var connectResultWaiters: [String: [(Bool) -> Void]] = [:]
 
   /// Inline per-peripheral error shown under the row in the menu-bar dropdown
@@ -319,8 +319,8 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
   /// another until it ends. Main-only.
   private var isProbingPresence = false
 
-  /// Ids the user asked to take (menu, Settings, hotkey, URL) that the
-  /// watcher is still chasing; giving up on one of these is reported, giving
+  /// Ids the user asked to take (menu, Settings, hotkey, URL), or the peer
+  /// sent here, that the watcher is still chasing; giving up on one of these is reported, giving
   /// up on a routine drop or adoption is not. Main-only.
   private var takeArmed: Set<String> = []
 
@@ -1342,7 +1342,8 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
 
   /// Reconnects whichever of `sent` `peer` doesn't hold, after a send that
   /// reached it but didn't complete. Without its reply, the check waits until
-  /// the connect attempts it started on receipt have timed out. One `peer`
+  /// the connect attempts it started on receipt have timed out (a receiver
+  /// that keeps retrying replies before pairing). One `peer`
   /// can't be asked about goes to the watcher, which asks again. Only
   /// peripherals still registered and idle here are reclaimed. Main-only.
   private func reclaimUnheld(
@@ -1426,6 +1427,26 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
       if armForTakeover { armReconnectForTakeover(peripheral.id) }
     }
     results.notify(queue: .main) { completion?(allConnected) }
+  }
+
+  /// Connects `peripherals` the peer released to this Mac with CONNECT_ALL or
+  /// CONNECT_ONE. With the watcher on it keeps retrying any that don't connect
+  /// and calls `completion(true)` before pairing; otherwise `completion`
+  /// reports whether every one connected. Main-only.
+  func acceptHandoff(
+    _ peripherals: [BluetoothPeripheral], completion: @escaping (Bool) -> Void
+  ) {
+    guard autoReconnect,
+      IOBluetoothHostController.default().powerState != kBluetoothHCIPowerStateOFF
+    else {
+      connectPeripherals(peripherals, completion: completion)
+      return
+    }
+    connectPeripherals(peripherals)
+    for peripheral in peripherals {
+      armReconnectForTakeover(peripheral.id, peerMayStillBeReleasing: true)
+    }
+    completion(true)
   }
 
   /// - Parameter announcePairTimeout: whether this attempt's failures — the
@@ -2496,8 +2517,9 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
 
   /// `armReconnect` for an attempt the user started, restarting its
   /// `reconnectMaxWindow`; see `takeArmed`.
-  /// `peerMayStillBeReleasing`: the peer's release failed, so keep watching
-  /// through its "holding" answers for `Constants.peerReleaseGrace`. With
+  /// `peerMayStillBeReleasing`: the peer may still be letting go (its release
+  /// failed, or it just sent the peripheral here), so keep watching through
+  /// its "holding" answers for `Constants.peerReleaseGrace`. With
   /// auto-reconnect off there is no watcher, so `pollPeerRelease` stands in
   /// for it over the same window.
   private func armTakeReconnect(_ id: String, peerMayStillBeReleasing: Bool = false) {
