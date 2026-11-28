@@ -60,9 +60,9 @@ struct OtherSettingsView: View {
         }
       }
       Section(header: Text("Peripheral Handling")) {
-        Toggle("Release peripherals when this Mac sleeps", isOn: $releaseOnSleep)
+        Toggle("Release peripherals when this Mac sleeps or shuts down", isOn: $releaseOnSleep)
           .help(
-            "Release the peripherals just before this Mac sleeps so your other Mac can take them. Turn off to keep them paired with this Mac while it sleeps."
+            "Release the peripherals just before this Mac sleeps so your other Mac can take them, and as it shuts down if your other Mac is awake to take them. Turn off to keep them paired with this Mac."
           )
         Toggle("Reconnect peripherals if they drop", isOn: $autoReconnect)
           .help(

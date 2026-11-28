@@ -2526,22 +2526,22 @@
         }
       }
     },
-    "Release peripherals when this Mac sleeps" : {
+    "Release peripherals when this Mac sleeps or shuts down" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Liberar periféricos cuando este Mac entre en reposo"
+            "value" : "Liberar periféricos cuando este Mac entre en reposo o se apague"
           }
         }
       }
     },
-    "Release the peripherals just before this Mac sleeps so your other Mac can take them. Turn off to keep them paired with this Mac while it sleeps." : {
+    "Release the peripherals just before this Mac sleeps so your other Mac can take them, and as it shuts down if your other Mac is awake to take them. Turn off to keep them paired with this Mac." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Libera los periféricos justo antes de que este Mac entre en reposo para que tu otro Mac pueda tomarlos. Desactívalo para mantenerlos emparejados con este Mac mientras duerme."
+            "value" : "Libera los periféricos justo antes de que este Mac entre en reposo para que tu otro Mac pueda tomarlos, y al apagarse si tu otro Mac está activo para tomarlos. Desactívalo para mantenerlos emparejados con este Mac."
           }
         }
       }

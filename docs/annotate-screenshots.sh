@@ -141,7 +141,7 @@ annotate other-tab "#1E1E1E" 517 88 1915 47 \
 10 1028 1560 1056 1560" \
 "1|Open at Login — start Magic Switch when you log in
 2|Bluetooth fallback — connect when the network blocks the Macs
-3|Release peripherals to the other Mac when this Mac sleeps
+3|Release peripherals to the other Mac when this Mac sleeps or shuts down
 4|Reconnect peripherals automatically if they drop
 5|Hand over peripherals paired to both Macs without re-pairing
 6|Record a shortcut — send, take, or toggle every peripheral from anywhere
