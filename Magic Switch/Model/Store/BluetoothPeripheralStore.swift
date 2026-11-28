@@ -367,6 +367,11 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
   /// `reconnectWatchlist` is non-empty, at `Constants.reconnectProbeInterval`.
   private var reconnectTimer: DispatchSourceTimer?
 
+  /// When this Mac last started to sleep and last woke; see `wasAsleep(at:)`.
+  /// Main-only.
+  private var lastSleepStart = Date.distantPast
+  private var lastWake = Date.distantPast
+
   /// Per-address flag: should a pair-watchdog timeout surface a user
   /// notification? True for interactive connects, false for watcher retries
   /// (which would otherwise spam "Pairing Timed Out" while a device is stuck).
@@ -548,6 +553,7 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
   /// only place IOBluetooth is touched) so they land before the radio powers
   /// down.
   private func prepareForSleep() {
+    lastSleepStart = Date()
     connectedBeforeSleep = []
     peripheralsReleasedForSleep = []
 
@@ -651,6 +657,11 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
   /// bonded devices get a moment to reconnect on their own) before any
   /// unreachable-looking peer gets a peripheral grabbed back.
   private func reclaimPeripheralsAfterWake() {
+    lastWake = Date()
+    for (id, armedAt) in reconnectWatchlist
+    where lastWake.timeIntervalSince(armedAt) > Constants.reconnectMaxWindow {
+      disarmReconnect(id, reason: "ran out while asleep")
+    }
     let connected = connectedBeforeSleep
     let released = peripheralsReleasedForSleep
     connectedBeforeSleep = []
@@ -753,6 +764,12 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
         }
       }
     }
+  }
+
+  /// Whether `date` fell while this Mac was asleep, including a tick that runs
+  /// on wake before `reclaimPeripheralsAfterWake` does. Main-only.
+  private func wasAsleep(at date: Date) -> Bool {
+    date > lastSleepStart && (lastWake < lastSleepStart || date < lastWake)
   }
 
   /// Whether this Mac currently has a live Bluetooth connection to the
@@ -967,6 +984,7 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
       } else {
         // No peer to ask — pair it to this Mac directly over Bluetooth.
         connectPeripheral(peripheral)
+        if Self.retriesWithoutPeer(blocker) { armTakeReconnect(peripheral.id) }
       }
     case .connecting, .releasing:
       break  // handoff in flight
@@ -1045,6 +1063,9 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
       device.isActive || networkStore.isReachable(device.id)
     else {
       connectPeripheral(peripheral)
+      if Self.retriesWithoutPeer(networkStore.switchBlocker()) {
+        armTakeReconnect(peripheral.id)
+      }
       return
     }
 
@@ -2449,7 +2470,17 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
     armTakeReconnect(id, peerMayStillBeReleasing: peerMayStillBeReleasing)
   }
 
-  /// `armReconnect` for an attempt the user started; see `takeArmed`.
+  /// Whether a take that can't ask the peer keeps retrying: only with no other
+  /// Mac set up, or a trusted one that's unreachable.
+  static func retriesWithoutPeer(_ blocker: SwitchBlocker?) -> Bool {
+    switch blocker {
+    case .noOtherMac?, .unreachable?: return true
+    case .notPaired?, .pendingTrust?, nil: return false
+    }
+  }
+
+  /// `armReconnect` for an attempt the user started, restarting its
+  /// `reconnectMaxWindow`; see `takeArmed`.
   /// `peerMayStillBeReleasing`: the peer's release failed, so keep watching
   /// through its "holding" answers for `Constants.peerReleaseGrace`. With
   /// auto-reconnect off there is no watcher, so `pollPeerRelease` stands in
@@ -2464,6 +2495,7 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
       }
       return
     }
+    reconnectWatchlist[id] = Date()
     takeArmed.insert(id)
     if peerMayStillBeReleasing { peerReleaseDeadlines[id] = deadline }
   }
@@ -2678,7 +2710,10 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
       }
       if now.timeIntervalSince(armedAt) > Constants.reconnectMaxWindow {
         Log.bluetooth.notice("Auto-reconnect: giving up on \(peripheral.name)")
-        if takeArmed.contains(id) {
+        if takeArmed.contains(id),
+          !wasAsleep(at: armedAt.addingTimeInterval(Constants.reconnectMaxWindow)),
+          IOBluetoothHostController.default().powerState != kBluetoothHCIPowerStateOFF
+        {
           NotificationManager.showNotification(
             title: String(localized: "Couldn't Connect"),
             body: String(

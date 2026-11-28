@@ -885,11 +885,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
       {
         self.takeAllPeripherals(from: peer)
       } else {
-        // No trusted peer to ask. Connect whatever answers and arm the
-        // watcher for the rest, so a stuck device is caught the moment the
-        // user power-cycles it.
+        // No trusted peer to ask. Connect whatever answers, and arm the
+        // watcher for the rest when no other Mac is set up, so a stuck device
+        // is caught the moment the user power-cycles it.
         self.bluetoothStore.connectPeripherals(
-          self.bluetoothStore.peripherals, armForTakeover: true)
+          self.bluetoothStore.peripherals,
+          armForTakeover: BluetoothPeripheralStore.retriesWithoutPeer(
+            self.networkStore.switchBlocker()))
       }
     }
     return true
