@@ -19,6 +19,18 @@ struct OtherSettingsView: View {
   @AppStorage(BluetoothPeripheralStore.keepPairingsOnSwitchDefaultsKey)
   private var keepPairingsOnSwitch: Bool = false
 
+  private var releaseOnSleepTitle: LocalizedStringKey {
+    BluetoothPeripheralStore.handsOffAtShutdown
+      ? "Release peripherals when this Mac sleeps or shuts down"
+      : "Release peripherals when this Mac sleeps"
+  }
+
+  private var releaseOnSleepHelp: LocalizedStringKey {
+    BluetoothPeripheralStore.handsOffAtShutdown
+      ? "Release the peripherals just before this Mac sleeps so your other Mac can take them, and as it shuts down if your other Mac is awake to take them. Turn off to keep them paired with this Mac."
+      : "Release the peripherals just before this Mac sleeps so your other Mac can take them. Turn off to keep them paired with this Mac while it sleeps."
+  }
+
   // MARK: - View Content
 
   /// Form content containing setting options
@@ -60,10 +72,8 @@ struct OtherSettingsView: View {
         }
       }
       Section(header: Text("Peripheral Handling")) {
-        Toggle("Release peripherals when this Mac sleeps or shuts down", isOn: $releaseOnSleep)
-          .help(
-            "Release the peripherals just before this Mac sleeps so your other Mac can take them, and as it shuts down if your other Mac is awake to take them. Turn off to keep them paired with this Mac."
-          )
+        Toggle(releaseOnSleepTitle, isOn: $releaseOnSleep)
+          .help(releaseOnSleepHelp)
         Toggle("Reconnect peripherals if they drop", isOn: $autoReconnect)
           .help(
             "Keep trying for up to 10 minutes to reconnect a peripheral that dropped from this Mac, and take over the ones your other Mac leaves behind when it sleeps. Never takes a peripheral your other Mac is using."
