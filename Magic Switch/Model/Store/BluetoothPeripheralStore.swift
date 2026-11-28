@@ -1726,8 +1726,23 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
     guard isCurrentAttempt(attempt, for: id) else { return }
     btDevice.perform(Selector(("remove")))
     Log.bluetooth.notice("Removed stale local pairing before taking \(name)")
-    noteBondAwaitingRepair(id)
-    armReconnectForBondRepair(id)
+    // `remove` blocks, so a cancel, a timeout or a release can land meanwhile.
+    DispatchQueue.main.async { [weak self] in
+      guard let self = self else { return }
+      let current = self.isCurrentAttempt(attempt, for: id)
+      let watched = self.reconnectWatchlist[id] != nil
+      if current || watched || self.connectionState(for: id) == .connecting {
+        self.noteBondAwaitingRepair(id)
+        if current || watched { self.armReconnectForBondRepair(id) }
+      } else if self.intentionalReleases[id] == nil {
+        self.setPeripheralError(String(localized: "Pairing reset."), for: id)
+        NotificationManager.showNotification(
+          title: String(localized: "Pairing Was Reset"),
+          body: Self.bondResetBody(name),
+          identifier: "pair-failed-\(id)"
+        )
+      }
+    }
     bluetoothQueue.asyncAfter(deadline: .now() + Constants.unbondSettle) {
       completion(IOBluetoothDevice(addressString: id) ?? btDevice)
     }
