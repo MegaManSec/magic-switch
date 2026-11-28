@@ -1112,8 +1112,8 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
   /// `AppDelegate.handleSwitchAction`.
   ///
   /// If the peer dies *after* the preflight but before it takes the peripheral,
-  /// it's rolled back onto this Mac rather than left stranded — via the
-  /// `HOLDS_ONE`-gated watcher.
+  /// it's rolled back onto this Mac rather than left stranded, once the peer
+  /// confirms (`HOLDS_ONE`) it isn't holding it.
   func sendPeripheralToPeer(_ peripheral: BluetoothPeripheral) {
     guard !isFullSetSwitchPending else { return }
     let networkStore = NetworkDeviceStore.shared
@@ -1308,31 +1308,36 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
   }
 
   /// Reconnects whichever of `sent` `peer` doesn't hold, after a send that
-  /// reached it but didn't complete, since it may have paired some first.
-  /// Without its reply it may still be pairing, so the check waits until the
-  /// connect attempts it started on receipt have timed out. Only peripherals
-  /// still registered and idle here are reclaimed, so a newer switch is left
-  /// alone. Main-only.
+  /// reached it but didn't complete. Without its reply, the check waits until
+  /// the connect attempts it started on receipt have timed out. One `peer`
+  /// can't be asked about goes to the watcher, which asks again. Only
+  /// peripherals still registered and idle here are reclaimed. Main-only.
   private func reclaimUnheld(
     _ sent: [BluetoothPeripheral], from peer: NetworkDevice, sentAt: Date, peerReplied: Bool
   ) {
     let isIdle = { (id: String) in
       self.peripherals.contains(where: { $0.id == id })
-        && self.connectionState(for: id) == .disconnected
+        && self.connectionState(for: id) == .disconnected && !self.isFullSetSwitchPending
     }
-    let peerAttemptsOver = sentAt.addingTimeInterval(Constants.pairTimeout + 5)
+    let peerAttemptsOver = sentAt.addingTimeInterval(
+      OutgoingConnection.maxDialTime + Constants.pairTimeout + 5)
     let wait = peerReplied ? 0 : max(0, peerAttemptsOver.timeIntervalSinceNow)
     DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
       for peripheral in sent where isIdle(peripheral.id) {
         NetworkDeviceStore.shared.executeHoldsOne(address: peripheral.id, on: peer) { result in
           DispatchQueue.main.async {
             guard isIdle(peripheral.id) else { return }
-            if case .success = result {
+            switch result {
+            case .success:
               Log.bluetooth.notice("\(peer.name) holds \(peripheral.name); leaving it there")
-              return
+            case .failure(.remoteOperationFailed):
+              self.connectPeripheral(peripheral)
+              self.armReconnect(peripheral.id)
+            case .failure where self.autoReconnect:
+              self.armReconnect(peripheral.id)
+            case .failure:
+              self.connectPeripheral(peripheral)
             }
-            self.connectPeripheral(peripheral)
-            self.armReconnect(peripheral.id)
           }
         }
       }

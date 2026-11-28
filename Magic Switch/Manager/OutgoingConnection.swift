@@ -192,6 +192,9 @@ final class OutgoingConnection {
   /// Covers a GATT connect, service discovery, and subscription as well as the
   /// handshake.
   private static let bluetoothConnectionTimeout: TimeInterval = 10
+  /// The longest a command can take to reach the peer: a network route, then
+  /// the Bluetooth one.
+  static let maxDialTime = connectionTimeout + bluetoothConnectionTimeout
   /// Upper bound on `body` execution after the handshake completes.
   /// Receivers that don't respond (or peers that don't recognize a newer
   /// opcode and don't reply OP_FAILED — i.e. anything older than the
