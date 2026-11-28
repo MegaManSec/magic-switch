@@ -355,6 +355,13 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
   /// `reconnectWatchlist` is non-empty, at `Constants.reconnectProbeInterval`.
   private var reconnectTimer: DispatchSourceTimer?
 
+  /// Set from `prepareForSleep` until `resumeReconnectAfterWake`. Main-only.
+  private var reconnectPausedForSleep = false
+
+  /// The pending `resumeReconnectAfterWake`, cancelled if this Mac sleeps
+  /// again first. Main-only.
+  private var reconnectResume: DispatchWorkItem?
+
   /// Per-address flag: should a pair-watchdog timeout surface a user
   /// notification? True for interactive connects, false for watcher retries
   /// (which would otherwise spam "Pairing Timed Out" while a device is stuck).
@@ -536,6 +543,10 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
   /// only place IOBluetooth is touched) so they land before the radio powers
   /// down.
   private func prepareForSleep() {
+    reconnectResume?.cancel()
+    reconnectResume = nil
+    reconnectPausedForSleep = true
+    stopReconnectTimer()
     connectedBeforeSleep = []
     peripheralsReleasedForSleep = []
 
@@ -639,6 +650,9 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
   /// bonded devices get a moment to reconnect on their own) before any
   /// unreachable-looking peer gets a peripheral grabbed back.
   private func reclaimPeripheralsAfterWake() {
+    let resume = DispatchWorkItem { [weak self] in self?.resumeReconnectAfterWake() }
+    reconnectResume = resume
+    DispatchQueue.main.asyncAfter(deadline: .now() + Constants.wakeReclaimDelay, execute: resume)
     let connected = connectedBeforeSleep
     let released = peripheralsReleasedForSleep
     connectedBeforeSleep = []
@@ -741,6 +755,17 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
         }
       }
     }
+  }
+
+  /// Restarts the watcher `prepareForSleep` paused, giving every entry a fresh
+  /// `reconnectMaxWindow`.
+  private func resumeReconnectAfterWake() {
+    reconnectResume = nil
+    reconnectPausedForSleep = false
+    guard !reconnectWatchlist.isEmpty else { return }
+    let now = Date()
+    for id in reconnectWatchlist.keys { reconnectWatchlist[id] = now }
+    startReconnectTimerIfNeeded()
   }
 
   /// Whether this Mac currently has a live Bluetooth connection to the
@@ -2499,7 +2524,7 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
   }
 
   private func startReconnectTimerIfNeeded() {
-    guard reconnectTimer == nil else { return }
+    guard reconnectTimer == nil, !reconnectPausedForSleep else { return }
     let timer = DispatchSource.makeTimerSource(queue: DispatchQueue.main)
     // Fire immediately, then re-arm one-shot after each pass (see
     // `scheduleNextReconnectTick`). The immediate first tick keeps wake-time
