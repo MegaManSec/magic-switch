@@ -39,8 +39,10 @@ final class IncomingConnection {
   // MARK: - Constants
 
   /// Cuts off slow-talkers. Reset on every successful frame. A
-  /// `CONNECT_ALL`/`CONNECT_ONE` receiver exchanges no frames until pairing
-  /// finishes, so this must be at least the sender's wait for that reply.
+  /// `CONNECT_ALL`/`CONNECT_ONE` receiver that won't keep retrying (see
+  /// `BluetoothPeripheralStore.acceptHandoff`) exchanges no frames until
+  /// pairing finishes, so this must be at least the sender's wait for that
+  /// reply.
   private static let idleTimeout = NetworkDeviceStore.handoffBodyTimeout
   /// How long a `currentlyAuthorized()` result may be reused. See its doc.
   private static let authorizationTTL: CFTimeInterval = 1
@@ -290,7 +292,7 @@ final class IncomingConnection {
           }
           return
         }
-        store.connectPeripherals(peripherals) { allSucceeded in
+        store.acceptHandoff(peripherals) { allSucceeded in
           self.queue.async {
             self.sendString(
               (allSucceeded ? DeviceCommand.operationSuccess : DeviceCommand.operationFailed)
@@ -403,7 +405,7 @@ final class IncomingConnection {
           }
           return
         }
-        store.connectPeripheralFromPeer(peripheral) { success in
+        store.acceptHandoff([peripheral]) { success in
           self.queue.async {
             self.sendString(
               (success ? DeviceCommand.operationSuccess : DeviceCommand.operationFailed).rawValue)
