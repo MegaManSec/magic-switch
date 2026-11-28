@@ -16,168 +16,161 @@
 
 A macOS menu-bar utility that hands off Magic Keyboard, Magic Trackpad, and Magic Mouse between two Macs with one click — no KVM, no cables.
 
-This is a security-hardened fork of [HoshimuraYuto/blue-switch](https://github.com/HoshimuraYuto/blue-switch). The original ships an unauthenticated, unencrypted LAN protocol that lets anyone on the same Wi-Fi take over your Bluetooth peripherals or spoof notifications. This fork replaces that channel with a sealed, mutually-authenticated channel keyed by a 12-character pairing code you share between your two Macs — with a massively improved UI/UX over the original: a guided pairing flow, inline status feedback, per-peripheral switching, a needs-attention menu-bar icon, and safe preflight-and-rollback handoffs.
+This is a security-hardened fork of [HoshimuraYuto/blue-switch](https://github.com/HoshimuraYuto/blue-switch), whose LAN protocol is unauthenticated and unencrypted: anyone on the same Wi-Fi can take over your Bluetooth peripherals or spoof notifications. Magic Switch replaces it with an encrypted, mutually authenticated channel keyed by a pairing code you share between your two Macs.
 
 If you'd like to say thanks for Magic Switch, you can do so through [GitHub Sponsors](https://github.com/sponsors/MegaManSec).
 
 <p align="center">
   <img src="docs/assets/menu.png" alt="The Magic Switch menu-bar dropdown" width="340"><br>
-  <em>It lives in the menu bar: click a Mac to move every peripheral to it, or a single peripheral to move just that one. A checkmark marks whatever's on this Mac right now, with its battery level.</em>
+  <em>It lives in the menu bar: click your other Mac to move every peripheral between the two, or a peripheral to move just that one.</em>
 </p>
 
 ## Installation
 
-Get it from the [Mac App Store](https://apps.apple.com/us/app/magic-switch/id6816653452), which keeps it up to date for you.
-
-Or with [Homebrew](https://brew.sh):
+Get it from the [Mac App Store](https://apps.apple.com/us/app/magic-switch/id6816653452), which keeps it up to date for you, or with [Homebrew](https://brew.sh):
 
 ```bash
 brew install --cask megamansec/tap/magic-switch
 ```
 
-Or manually:
+Or download `app.zip` from the [releases page](https://github.com/MegaManSec/magic-switch/releases), unzip it, and move `Magic Switch.app` to `/Applications`. To check that the download was built by this repository's GitHub Actions, run `gh attestation verify app.zip --repo MegaManSec/magic-switch` with the [GitHub CLI](https://cli.github.com).
 
-1. Grab the latest build from the [releases page](https://github.com/MegaManSec/magic-switch/releases).
-
-   **Verify the download** (optional): `gh attestation verify app.zip --repo MegaManSec/magic-switch`, using the [GitHub CLI](https://cli.github.com), checks that the downloaded `app.zip` was built by GitHub Actions in this repository.
-
-2. Unzip and move `Magic Switch.app` to `/Applications`.
-
-Then:
-
-3. Approve **Bluetooth** and **Local Network** access when macOS prompts (only macOS 15 and later ask for Local Network; earlier versions allow it without a prompt). Both are required — Bluetooth to control the peripherals, Local Network to discover and talk to the other Mac. If you dismiss the prompts, grant them later under System Settings → Privacy & Security.
-4. Allow **Notifications** when asked. Not strictly required, but it's how Magic Switch reports what happened when no window is open — a switch triggered by hotkey, URL scheme, or dock-on-display that fails does so *silently* without it (see [Troubleshooting](#troubleshooting)). Denied it once? Re-enable under System Settings → Notifications → Magic Switch.
+When macOS asks, allow **Bluetooth** and **Local Network** (only macOS 15 and later ask for Local Network); Magic Switch needs both. Also allow **Notifications**, or a switch started from a keyboard shortcut, the URL scheme or a display fails silently. You can change all three later in System Settings.
 
 ## Setup
 
-Magic Switch has four Settings tabs, and two of them use the word "pair" in different senses — which trips people up. **Pairing** is the cryptographic key shared between the two *Macs* (required, and set up inside Magic Switch); the Bluetooth pairing of your *peripherals* is a separate thing, done in System Settings. Set up Magic Switch on **both** Macs, but pair and register your peripherals (steps 1, 4 and 5) on just one.
+Install Magic Switch on both Macs. Steps 2 and 3 happen on both; steps 1, 4 and 5 on just one.
 
-### 1. Pair your peripherals to one Mac (System Settings)
+1. **Pair your peripherals with one Mac.** In **System Settings → Bluetooth**, pair your Magic Keyboard, Trackpad or Mouse with one of the Macs as usual. Don't also pair them with the other Mac: that can break this Mac's pairing, and the other Mac pairs each one itself the first time it takes it.
 
-In **System Settings → Bluetooth**, pair your Magic Keyboard / Mouse / Trackpad to **one** of the Macs the normal macOS way. Don't also pair it to the other Mac: that can break the first Mac's pairing ("Forget this device and pair it again"). The other Mac gets your peripherals through **Sync** (step 5) and pairs each one the first time it takes it. A Magic device reconnects to whichever Mac it last used, so on every switch Magic Switch removes the pairing from the Mac giving the peripheral up (it drops out of that Mac's Bluetooth list) and pairs it again on the Mac taking it — you never re-pair by hand.
+2. **Link the two Macs.** Click the Magic Switch menu-bar icon → **Settings → Pairing**. Click **Generate Code** on one Mac, then **Enter Code** on the other and type the same code. Both Macs then show the same eight-character fingerprint. If they don't, the code was mistyped.
 
-Then, on **each** Mac, launch Magic Switch, grant **Bluetooth** and (on macOS 15 and later) **Local Network** when prompted, and click the menu-bar icon → **Settings**.
+   <p align="center">
+     <img src="docs/assets/pairing-generate-dialog.png" alt="Generated pairing code dialog" width="380">
+     <img src="docs/assets/pairing-enter-dialog.png" alt="Enter pairing code dialog" width="380"><br>
+     <em>The code one Mac generates, and the box on the other Mac where you type it.</em>
+   </p>
 
-### 2. Pairing tab — link the two Macs (required)
+   <p align="center">
+     <img src="docs/assets/pairing-paired.png" alt="Pairing tab after pairing, showing the fingerprint" width="600"><br>
+     <em>Once paired, both Macs show the same fingerprint.</em>
+   </p>
 
-On the first Mac, open **Pairing → Generate Code**. On the second Mac, open **Pairing → Enter Code** and manually type that same twelve-character code. The Macs do not need to be connected yet — both derive the same key from the code. Once both show matching eight-character fingerprints, continue to the **Macs** tab. If the fingerprints differ, check that you entered the same code on both Macs.
+3. **Pick the other Mac.** On the **Macs** tab, choose your other Mac under **Macs Found on the Network**. If it never shows up, see [If the Macs can't find each other](#if-the-macs-cant-find-each-other).
 
-Until this is done, switching and peripheral sync refuse to talk to the peer, and an unpaired Mac can't be added by address in the next step.
+   <p align="center">
+     <img src="docs/assets/macs-tab.png" alt="Macs tab showing the connected Mac and available Macs" width="600"><br>
+     <em>Macs tab: pick the other Mac, sync peripherals to it, and check it's reachable.</em>
+   </p>
 
-<p align="center">
-  <img src="docs/assets/pairing-not-paired.png" alt="Pairing tab before pairing" width="600"><br>
-  <em>Before pairing — Generate a code on one Mac; Enter it on the other.</em>
-</p>
+4. **Register your peripherals.** On the **Peripherals** tab of the Mac from step 1, click **+** beside each peripheral you want Magic Switch to move.
 
-<p align="center">
-  <img src="docs/assets/pairing-generate-dialog.png" alt="Generated pairing code dialog" width="420">
-  <img src="docs/assets/pairing-enter-dialog.png" alt="Enter pairing code dialog" width="420"><br>
-  <em>Left: the code one Mac generates (Copy it). Right: type that code on the other Mac.</em>
-</p>
+   <p align="center">
+     <img src="docs/assets/peripheral-tab.png" alt="Peripherals tab showing registered and available peripherals" width="600"><br>
+     <em>Peripherals tab: register the peripherals you want to hand off.</em>
+   </p>
 
-<p align="center">
-  <img src="docs/assets/pairing-paired.png" alt="Pairing tab after pairing, showing the fingerprint" width="600"><br>
-  <em>After pairing — both Macs show the same fingerprint. If they differ, the code was mistyped.</em>
-</p>
+5. **Sync them to the other Mac.** On the **Macs** tab, click **Sync** (the circular arrows) beside your other Mac.
 
-### 3. Macs tab — pick the other Mac
+That's it. Each switch unpairs a peripheral from one Mac and pairs it with the other, because a Magic device only reconnects to the last Mac it used. You never pair it by hand again.
 
-Choose the other Mac under **Macs Found on the Network**. It shows up once it's on the same network running Magic Switch; a greyed-out row means it isn't reachable right now.
+## If a peripheral won't connect
 
-If your network blocks Bonjour (some MDM-managed Macs can't advertise; some Wi-Fi networks filter multicast), the other Mac may never appear here. Use the **+** button to add it by IP address instead — the sheet on each Mac shows the address and port to enter on the other one, and one side is enough: the other Mac then lists this one automatically. Adding by address only works once **both Macs are paired** (step 2) and running Magic Switch — an unpaired Mac refuses the connection, and the add fails. Magic Switch listens on TCP port **41952** (or a random port if 41952 is taken; the sheet shows the one in use); allow it through any firewall between the two Macs.
+**Switch it off and on.**
 
-If the network won't let the Macs reach each other at all — a VPN that blocks local traffic, or Wi-Fi that keeps devices apart — turn on **Connect over Bluetooth when the network can't** under **Settings → Other → General**, on **both** Macs. They then find each other over Bluetooth whenever they're in range, as long as they're paired with the same code, and a Mac reached that way shows an antenna badge. Magic Switch goes back to the network as soon as it works again, and the Bluetooth link carries the same encrypted channel.
+A Magic keyboard, trackpad or mouse waits for the last Mac it used. If that Mac went to sleep, shut down or moved out of range while it still had the peripheral, the peripheral can get stuck waiting for it and ignore your other Mac. Switching it off and on makes it accept a new connection.
 
-<p align="center">
-  <img src="docs/assets/macs-tab.png" alt="Macs tab showing the connected Mac and available Macs" width="600"><br>
-  <em>Macs tab — pick the other Mac, sync peripherals to it, and check it's reachable.</em>
-</p>
+Usually that's all you need to do, because Magic Switch is already trying to connect it. When a peripheral should come to this Mac but doesn't connect, this Mac looks for it every few seconds for 10 minutes and connects it as soon as it's back on. That happens after:
 
-<p align="center">
-  <img src="docs/assets/add-by-address.png" alt="The Add a Mac by Address sheet" width="600"><br>
-  <em>Add a Mac by Address (the <strong>+</strong> button) — the sheet shows this Mac's address and port to enter on the other one.</em>
-</p>
+- **a take**: this Mac took peripherals from your other Mac, from the menu, a keyboard shortcut, the URL scheme, or a marked display;
+- **a handoff at sleep**: your other Mac gave this Mac its peripherals as it went to sleep;
+- **a drop**: a peripheral dropped off this Mac;
+- **a wake**: this Mac woke up, for what it had before sleeping and what an unreachable other Mac left behind;
+- **your other Mac going offline**: for what that Mac had.
 
-### 4. Peripherals tab — choose what to manage
+This needs **Settings → Other → Reconnect peripherals if they drop** on (the default) on this Mac. It never takes a peripheral your other Mac is using.
 
-Under **Available Peripherals**, click **+** beside each Magic device you want Magic Switch to hand back and forth; it moves up to **Registered Peripherals**. Each registered row has a **Send** or **Take** button that moves just that peripheral, like clicking it in the menu. Each row's leading icon shows the detected device type; click it to override the type or reset it to Automatic. Rows show a live battery level while the peripheral is connected to this Mac.
+If the peripheral isn't back a few seconds after you switch it on, click it in the menu. That's needed once the 10 minutes are up, when **Reconnect peripherals if they drop** is off, and after a send, where the receiving Mac tries only once.
 
-<p align="center">
-  <img src="docs/assets/peripheral-tab.png" alt="Peripherals tab showing registered and available peripherals" width="600"><br>
-  <em>Peripherals tab — register the Magic devices you want to hand off. Each row's leading icon shows the detected device type.</em>
-</p>
+If your other Mac is awake but greyed out in the menu, Magic Switch can't ask it to let go, and switching the peripheral off and on just sends it back there. Fix the connection first: see [If the Macs can't find each other](#if-the-macs-cant-find-each-other).
 
-<p align="center">
-  <img src="docs/assets/peripheral-type-picker.png" alt="Peripherals tab with a row's type picker open" width="600"><br>
-  <em>That leading icon is also a picker — Magic Switch auto-detects the type (keyboard, mouse, trackpad, headphones, AirPods, microphone), and you can override it or set it back to Automatic.</em>
-</p>
+If nothing else works, connect the peripheral to the Mac with its charging cable. That pairs it with that Mac.
 
-### 5. Sync your peripherals to the other Mac
+To run into this less, leave **Release peripherals when this Mac sleeps** enabled on both Macs (see [Settings](#settings)).
 
-On the **Macs** tab, find the other Mac under **Your Other Mac** and click its **Sync** button (the circular arrows, beside **Ping**). A "Synced N peripherals to …" line confirms it. The button is greyed out while that Mac is offline, while the Macs aren't paired, or while nothing is registered yet — hover it for the reason.
+### Example
 
-### Other tab — preferences
+You work on a MacBook plugged into a desk display, next to an iMac. On the MacBook, the display is marked under **Take Peripherals When a Display Connects**. In the evening you shut the iMac down while it has the keyboard and trackpad. Magic Switch lets go of peripherals when a Mac sleeps, but not when it shuts down, so they keep waiting for the iMac.
 
-**Open at Login** (macOS 13 and later), **Connect over Bluetooth when the network can't** (see [step 3](#3-macs-tab--pick-the-other-mac)), recordable **keyboard shortcuts** that send, take, or toggle every peripheral from anywhere in macOS, three peripheral-handling toggles (**Release peripherals when this Mac sleeps**, **Reconnect peripherals if they drop**, and **Switch peripherals without unpairing them** — see [Troubleshooting](#troubleshooting)), a **Take Peripherals When a Display Connects** list (mark a display to make docking this Mac to it switch your peripherals over automatically, optionally on wake too — see [Troubleshooting](#troubleshooting)), the installed version, and update settings (see [Updates](#updates)). A **"Notifications are off"** warning appears at the top of this tab when macOS notifications are disabled for Magic Switch — see [Troubleshooting](#troubleshooting) for why that matters.
-
-<p align="center">
-  <img src="docs/assets/other-tab.png" alt="Other tab showing all app preferences" width="600"><br>
-  <em>Other tab — Open at Login, Bluetooth fallback, the peripheral-handling toggles, keyboard shortcut recorders, the display-connect list, and the Updates section.</em>
-</p>
+The next morning you plug the MacBook into the display, and it tries to take the keyboard and trackpad. Neither answers. You switch each one off and on, and a few seconds later both are on the MacBook. You never open the menu.
 
 ## Usage
 
-| Action                                  | Result                                                                                          |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Click the menu-bar icon (either button) | Open the menu |
-| Menu → a Mac | Hand all peripherals between this Mac and that one |
-| Menu → a peripheral | Switch just that one peripheral. Checkmark = currently on this Mac, with its battery level |
-| Menu → Settings | Open the Settings window |
+- **Menu → your other Mac**: move every peripheral between the two Macs. If they're here, they go there; if they're there, they come here.
+- **Menu → a peripheral**: move just that one. A checkmark marks what's on this Mac, with its battery level.
+- **Keyboard shortcuts**: record them under **Settings → Other → Keyboard Shortcuts** to send, take or toggle every peripheral from anywhere in macOS.
 
-The menu-bar icon also signals state: a **warning triangle** means Magic Switch needs attention (not paired, or Bluetooth off/denied) — hover for the reason; an **arrow** replaces it while peripherals are moving between Macs (hover to see which way); a **bell** flashes briefly when the other Mac pings this one; when idle, the icon gains a **filled background** while peripherals are connected to this Mac (the dropdown is pictured at the top of this README).
+Switch from the Mac you're moving to: click your other Mac in its menu, or press a take shortcut. That Mac keeps trying if a peripheral doesn't connect at first; after a send, the receiving Mac tries only once.
 
-### Trigger switches from anything (URL scheme)
+The menu-bar icon shows a **warning triangle** when Magic Switch needs attention (hover for the reason), an **arrow** while peripherals move between Macs, a **bell** when the other Mac pings this one, and a **filled background** while peripherals are connected to this Mac.
 
-For the common cases — a hotkey that sends, takes, or toggles the whole set — you don't need any of this: record them under **Settings → Other → Keyboard Shortcuts**. For anything fancier (per-peripheral switches, scripting), Magic Switch registers the `magicswitch://` URL scheme, so anything that can open a URL — a hotkey utility (Raycast, BetterTouchTool, skhd), a mouse-button macro, the Shortcuts app, a shell script — can trigger the same switches as the menu:
+### URL scheme
+
+Anything that can open a URL (Raycast, BetterTouchTool, the Shortcuts app, a shell script) can trigger the same switches as the menu:
 
 ```bash
-open -g "magicswitch://switch"                                      # everything — same as clicking the other Mac in the menu
+open -g "magicswitch://switch"                                      # everything, like clicking the other Mac in the menu
 open -g "magicswitch://switch?direction=take"                       # bring everything to this Mac
 open -g "magicswitch://switch?peripheral=trackpad&direction=take"   # just the trackpad(s)
 open -g "magicswitch://switch?peripheral=trackpad&peripheral=mouse" # repeat peripheral= for several
 ```
 
-(`-g` keeps your current app focused.) Parameters:
+- `peripheral` (repeatable): a MAC address (`aa-bb-cc-dd-ee-ff`), a type (`keyboard`, `mouse`, `trackpad`, `headphones`, `airpods`, `microphone`; a peripheral's icon on the Peripherals tab shows its type, and clicking the icon changes it), or a device name in any case. Leave it out for every registered peripheral.
+- `direction`: `take` (to this Mac), `send` (to the other Mac), or `toggle` (the default, like a menu click). Bind `take` and `send` to hotkeys: repeating one does nothing once the peripherals are there.
 
-- `peripheral` *(repeatable)* — which peripherals to move; omit it for the whole registered set. Each value is matched as a MAC address (`aa-bb-cc-dd-ee-ff`), else as a type keyword (`keyboard`, `mouse`, `trackpad`, `headphones`, `airpods`, `microphone`), else as a device name (case-insensitive).
-- `direction` — `take` (bring to this Mac), `send` (move to the other Mac), or `toggle` (the default: exactly like a menu click, move each to whichever Mac doesn't have it). Without `peripheral`, `send` and `toggle` leave a set split between the two Macs where it is and show a notification instead; `take` still brings it all here. `take` and `send` are idempotent, so they're the ones to bind to hotkeys — repeating one is a no-op instead of bouncing peripherals back.
+Run it on the Mac that should act; `-g` keeps your current app focused. `take` works even while the other Mac is asleep or offline. Errors show up as notifications.
 
-Run the command on the Mac that should act. `direction=take` works even while the other Mac is asleep or off the network — an unreachable Mac isn't holding the peripherals anymore, so they're grabbed directly. Errors (a mistyped parameter, a peripheral that matches nothing) surface as notifications, and anything mid-handoff is left alone.
+## Settings
 
-## Updates
+**Settings → Other** holds the rest:
 
-If you installed from the [Mac App Store](https://apps.apple.com/us/app/magic-switch/id6816653452), the App Store handles updates and none of this applies.
+- **Open at Login** (macOS 13 and later).
+- **Connect over Bluetooth when the network can't**: see [If the Macs can't find each other](#if-the-macs-cant-find-each-other).
+- **Release peripherals when this Mac sleeps** (on by default): closing or sleeping this Mac hands its peripherals to your other Mac, or frees them for it, instead of leaving them waiting for a sleeping Mac. If both Macs end up asleep, freed peripherals belong to neither and may need a key press right after waking, or switching off and on. Turned off, peripherals stay paired with this Mac while it sleeps, and the other Mac needs the off-and-on instead.
+- **Reconnect peripherals if they drop** (on by default): the 10-minute retries in [If a peripheral won't connect](#if-a-peripheral-wont-connect).
+- **Switch peripherals without unpairing them** (off by default): reconnect peripherals instead of pairing them again, for ones that stay paired with both Macs at once. Leave it off with Apple's Magic keyboards, trackpads and mice: with it on, they go back to the last Mac they used.
+- **Keyboard Shortcuts**: send, take or toggle every peripheral. A take shortcut works even while the other Mac is asleep.
+- **Take Peripherals When a Display Connects**: mark your desk's display, and connecting this Mac to it takes your peripherals over, as in the [example](#example); so does starting Magic Switch while it's connected. Click the sunrise button on its row to have waking up while connected count too.
+- **Updates**: see [Updates](#updates).
 
-Otherwise, Magic Switch updates itself using [Sparkle](https://sparkle-project.org). About once a day it downloads the update feed from this repo's [latest release](https://github.com/MegaManSec/magic-switch/releases/latest); no account, sign-in, or telemetry is involved. By default, a newer version downloads in the background and installs when Magic Switch quits. Once it's ready, an **Update Available** notice (with the new version number) appears at the top of the menu and in **Settings → Other → Updates**, and the first check that spots it also posts a single system notification (only if notifications are allowed, see [Troubleshooting](#troubleshooting)). Click any of them to install it right away, which relaunches Magic Switch on the new version. To decide before anything downloads, turn off **Download and install updates automatically** in that section: the notice then appears as soon as a newer version is found, and clicking it shows the release notes first. To check right away, click the circular arrow next to the version. To stop the daily check, which also stops automatic installs, turn off **Check for updates automatically**.
+<p align="center">
+  <img src="docs/assets/other-tab.png" alt="Other tab showing all app preferences" width="600"><br>
+  <em>The Other tab.</em>
+</p>
 
-Before installing anything, Magic Switch checks that the update feed and the disk image are signed with this project's update key. If that key ever has to change, it accepts a disk image signed with this project's Apple Developer ID instead.
+## If the Macs can't find each other
 
-After any update, including one installed when Magic Switch quit, the new version posts a single **Magic Switch Updated** notification when it first launches (only if notifications are allowed). Click it to see what's new.
+- **The network blocks Bonjour** (some MDM-managed Macs, some Wi-Fi networks): once both Macs are paired, click **+** on the **Macs** tab of either one and enter the address and port shown in the other's **+** sheet. Allow TCP port **41952** (or the port the sheet shows) through any firewall between them.
+- **The network keeps the Macs apart** (a VPN that blocks local traffic, or Wi-Fi that isolates devices): turn on **Connect over Bluetooth when the network can't** in **Settings → Other** on both Macs. They then reach each other over Bluetooth while in range, still encrypted, and a Mac reached that way shows an antenna badge.
+- **Both Macs changed IP address at once** on a network that blocks Bonjour: add the other Mac by address again, from either side.
+
+<p align="center">
+  <img src="docs/assets/add-by-address.png" alt="The Add a Mac by Address sheet" width="600"><br>
+  <em>The <strong>+</strong> sheet shows this Mac's address and port, to enter on the other Mac.</em>
+</p>
 
 ## Troubleshooting
 
-- Both Macs running Magic Switch, both showing "Paired" in the Pairing tab.
-- Devices powered on; Bluetooth enabled.
-- Same network; TCP port 41952 (or the port the **+** sheet shows, if 41952 was taken) not blocked by firewall.
-- Bluetooth and (on macOS 15 and later) Local Network permissions granted in System Settings → Privacy & Security.
-- A **greyed-out device** — in the Macs tab or the menu — means it isn't reachable right now, on the network or (if turned on) over Bluetooth: the other Mac is asleep, off Wi-Fi or out of range, or not running Magic Switch. Ping, Sync, and switching stay disabled until it's back online.
-- **Both Macs changed IP address at once (Bonjour-blocked networks).** An IP change normally heals itself: a reachability probe that gets through teaches the receiving Mac the dialing Mac's current address from the connection itself, so as long as one Mac can still reach the other, both sides end up with working addresses. But when *both* Macs get new addresses at the same time on a network where Bonjour is blocked — a router reassigning every lease, or both Macs moving to another network — each keeps dialing the other's old address and neither probe ever lands. Re-add the other Mac by IP address (the **+** button on the Macs tab) from either side; one side is enough.
-- **A switch failed and nothing told you.** Failures — a peripheral that won't connect, a Mac that can't be reached, an identity mismatch — are reported via system notifications, because a hotkey, URL-scheme, or automatic switch has no window to show an error in. If macOS notifications are off for Magic Switch, those failures are completely silent; **Settings → Other** shows a **"Notifications are off"** warning when that's the case. Re-enable them under System Settings → Notifications → Magic Switch. (The Peripherals, Macs and Pairing tabs also show their errors inline, so actions taken *there* still report failures either way.)
-- On the **Macs** tab, **Ping** tests whether the two Macs can reach each other over the secure channel.
-- **Closing or sleeping one Mac hands its peripherals to the other.** When this Mac sleeps (or you close its lid), it hands the peripherals it holds to your other Mac — or, if that Mac isn't reachable yet, frees them so it can pick them up the moment it wakes. That's why you can close one Mac and find the keyboard and mouse already on the other. This is on by default; you can turn it off under **Settings → Other → "Release peripherals when this Mac sleeps."**
-- **A peripheral didn't come back after sleep or a lid-close.** Apple's Magic devices sometimes get stuck once the Bluetooth radio sleeps and won't reconnect — even a manual reconnect fails until you switch the peripheral **off and on** with its power switch. Magic Switch keeps watching for anything that was on this Mac before it slept: the moment the device reappears (which a power-cycle triggers), it reconnects automatically — as long as your other Mac isn't actively using it. This is on by default; you can turn it off under **Settings → Other → "Reconnect peripherals if they drop."**
-- **Both Macs slept, and now a peripheral connects to neither.** When this Mac sleeps, it frees its peripherals for your other Mac to take (see above). If the other Mac never takes them — it was asleep too, or off the network the whole time — they end up attached to no Mac at all, and a Magic device in that state stops listening for connections after a short while; no Mac can reach it until it's woken up. When this Mac wakes it immediately tries to grab everything it freed, so a round trip usually recovers on its own — clicking or pressing a key on the peripheral within the first minute after opening the lid helps it get caught. If a peripheral still won't respond, this is the one situation where you have to help: flick its power switch **off and on**, and Magic Switch reconnects it the moment it comes back up. If that trade-off doesn't suit how you use your Macs, turn off **Settings → Other → "Release peripherals when this Mac sleeps"** — peripherals then stay bonded to this Mac across sleep (and reconnect instantly on wake), at the cost of the other Mac needing the same power-cycle help if you switch desks while this Mac sleeps.
-- **Docking to a marked display switches peripherals automatically.** Under **Settings → Other → "Take Peripherals When a Display Connects,"** every external display connected to this Mac gets a toggle. Mark your desk's display and, whenever it connects to this Mac — plugging in the cable, or opening the lid of a MacBook that was docked while it slept — Magic Switch switches your peripherals to this Mac, taking them from your other Mac if needed. Displays are recognized individually, so two identical monitors aren't confused; waking while already docked doesn't count as docking unless you click the sunrise button on that display's row; and if a marked display is already connected when Magic Switch starts, it switches your peripherals over just as if you had docked. This is off until you mark a display.
+- **A peripheral won't connect**: see [If a peripheral won't connect](#if-a-peripheral-wont-connect).
+- **A Mac is greyed out**: it's asleep, off the network or out of range, or Magic Switch isn't running on it. **Ping** on the **Macs** tab tests the connection.
+- **A switch failed and nothing said so**: notifications are probably off. **Settings → Other** warns when they are; turn them on under System Settings → Notifications → Magic Switch.
+- Otherwise, check that both Macs show **Paired** on the **Pairing** tab, that Bluetooth is on, and that Bluetooth and Local Network are allowed under System Settings → Privacy & Security.
+
+## Updates
+
+The Mac App Store keeps its copy up to date. Other copies update themselves with [Sparkle](https://sparkle-project.org): about once a day Magic Switch checks this repo's [latest release](https://github.com/MegaManSec/magic-switch/releases/latest), with no account or telemetry, downloads any newer version, and installs it when Magic Switch quits. To install it sooner, click **Update Available** in the menu, or the new version number in **Settings → Other → Updates**; the circular arrow next to the version checks right away. Turn off **Download and install updates automatically** to see the release notes first, or **Check for updates automatically** to stop checking. After an update, a notification shows what's new.
+
+An update installs only if its feed and disk image are signed with this project's update key; should that key ever change, a disk image signed with this project's Apple Developer ID is accepted instead.
 
 ## Developer notes
 
