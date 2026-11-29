@@ -329,9 +329,9 @@ final class DisplayMonitor: ObservableObject {
   /// to `inputValue`. Main-thread only.
   func setInputTrigger(id: String, name: String, inputValue: Int?) {
     if let inputValue {
-      let other = inputTriggers[id]?.otherInputValue ?? disabledOtherInputs.removeValue(forKey: id)
-      inputTriggers[id] = InputTrigger(
-        name: name, inputValue: inputValue, otherInputValue: other == inputValue ? nil : other)
+      var other = inputTriggers[id]?.otherInputValue ?? disabledOtherInputs[id]
+      if other == inputValue { other = nil } else { disabledOtherInputs.removeValue(forKey: id) }
+      inputTriggers[id] = InputTrigger(name: name, inputValue: inputValue, otherInputValue: other)
       // Seed with the latest observed input so enabling the trigger doesn't
       // fire immediately while already on that input.
       if let current = currentDisplayInputs[id] {
@@ -371,6 +371,7 @@ final class DisplayMonitor: ObservableObject {
   /// Mac. Main-thread only.
   func setOtherMacInput(id: String, inputValue: Int?) {
     guard let trigger = inputTriggers[id] else { return }
+    disabledOtherInputs.removeValue(forKey: id)
     inputTriggers[id] = InputTrigger(
       name: trigger.name, inputValue: trigger.inputValue, otherInputValue: inputValue)
   }
