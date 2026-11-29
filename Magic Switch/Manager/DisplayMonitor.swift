@@ -81,6 +81,8 @@ final class DisplayMonitor: ObservableObject {
     static let unreadableInputSentinel = -1
     /// Failed reads in a row before a display counts as unreadable.
     static let unreadableReadsBeforeSentinel = 3
+    /// How long a refused input switch is retried before it's dropped.
+    static let inputSwitchRetryWindow: TimeInterval = 120
   }
 
   /// `@AppStorage` key for the trigger-display map (display UUID →
@@ -128,6 +130,7 @@ final class DisplayMonitor: ObservableObject {
       } else {
         lastObservedInputs.removeAll()
         unreadableStreaks.removeAll()
+        refusedInputSwitches.removeAll()
       }
     }
   }
@@ -170,12 +173,14 @@ final class DisplayMonitor: ObservableObject {
 
   /// Called on the main run loop when a configured display's VCP `0x60` input
   /// transitions to this Mac's target input value. Returns `false` when the
-  /// take can't start; the next poll retries it while the input stays.
+  /// take can't start; polls retry it for `Constants.inputSwitchRetryWindow`
+  /// while the input stays.
   var onTriggerDisplayInputSelected: ((_ name: String, _ inputValue: Int) -> Bool)?
 
   /// Called on the main run loop when a configured display's VCP `0x60` input
   /// transitions to its `otherInputValue`. Returns `false` when the send can't
-  /// start; the next poll retries it while the input stays.
+  /// start; polls retry it for `Constants.inputSwitchRetryWindow` while the
+  /// input stays.
   var onTriggerDisplayInputDeselected: ((_ name: String, _ newInputValue: Int) -> Bool)?
 
   /// Display UUIDs believed present. The trigger fires only for additions to
@@ -215,9 +220,14 @@ final class DisplayMonitor: ObservableObject {
   /// Periodic timer for VCP `0x60` input polling.
   private var inputPollTimer: DispatchSourceTimer?
 
-  /// Last observed VCP `0x60` value (or `unreadableInputSentinel`) per display
-  /// UUID. Kept through sleep, so a switch made while asleep fires at wake.
+  /// Last VCP `0x60` value (or `unreadableInputSentinel`) acted on per display
+  /// UUID; a refused switch keeps the value before it. Kept through sleep, so
+  /// a switch made while asleep fires at wake.
   private var lastObservedInputs: [String: Int] = [:]
+
+  /// The input a display's refused switch is to, and when it was first
+  /// refused. Main-only.
+  private var refusedInputSwitches: [String: (input: Int, since: Date)] = [:]
 
   /// Failed reads in a row per display UUID.
   private var unreadableStreaks: [String: Int] = [:]
@@ -328,6 +338,7 @@ final class DisplayMonitor: ObservableObject {
   /// and fires `onTriggerDisplayInputSelected` whenever the input transitions
   /// to `inputValue`. Main-thread only.
   func setInputTrigger(id: String, name: String, inputValue: Int?) {
+    refusedInputSwitches.removeValue(forKey: id)
     if let inputValue {
       var other = inputTriggers[id]?.otherInputValue ?? disabledOtherInputs[id]
       if other == inputValue { other = nil } else { disabledOtherInputs.removeValue(forKey: id) }
@@ -460,6 +471,7 @@ final class DisplayMonitor: ObservableObject {
       connectedDisplays = online
       lastObservedInputs = lastObservedInputs.filter { onlineIDs.contains($0.key) }
       unreadableStreaks = unreadableStreaks.filter { onlineIDs.contains($0.key) }
+      refusedInputSwitches = refusedInputSwitches.filter { onlineIDs.contains($0.key) }
       currentDisplayInputs = currentDisplayInputs.filter { onlineIDs.contains($0.key) }
       updateInputPollTimer()
     }
@@ -590,8 +602,13 @@ final class DisplayMonitor: ObservableObject {
             self.lastObservedInputs[display.id] = observed
             continue
           }
+          let refused = self.refusedInputSwitches[display.id]
           var handled = true
-          if previous != targetValue && observed == targetValue {
+          if let refused, refused.input == observed,
+            Date().timeIntervalSince(refused.since) >= Constants.inputSwitchRetryWindow
+          {
+            Log.app.notice("DisplayMonitor: \(display.name) input switch to \(observed) dropped")
+          } else if previous != targetValue && observed == targetValue {
             handled = self.onTriggerDisplayInputSelected?(display.name, targetValue) != false
             if handled {
               Log.app.notice(
@@ -608,7 +625,12 @@ final class DisplayMonitor: ObservableObject {
               )
             }
           }
-          if handled { self.lastObservedInputs[display.id] = observed }
+          if handled {
+            self.lastObservedInputs[display.id] = observed
+            self.refusedInputSwitches.removeValue(forKey: display.id)
+          } else if refused?.input != observed {
+            self.refusedInputSwitches[display.id] = (observed, Date())
+          }
         }
       }
     }
