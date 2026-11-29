@@ -222,6 +222,10 @@ final class DisplayMonitor: ObservableObject {
   /// Failed reads in a row per display UUID.
   private var unreadableStreaks: [String: Int] = [:]
 
+  /// `otherInputValue` of triggers turned off since launch, restored when
+  /// turned back on.
+  private var disabledOtherInputs: [String: Int] = [:]
+
   /// Prevents overlapping DDC/CI polls on `ddcQueue`. Main-only.
   private var isPollingInputs = false
 
@@ -325,7 +329,7 @@ final class DisplayMonitor: ObservableObject {
   /// to `inputValue`. Main-thread only.
   func setInputTrigger(id: String, name: String, inputValue: Int?) {
     if let inputValue {
-      let other = inputTriggers[id]?.otherInputValue
+      let other = inputTriggers[id]?.otherInputValue ?? disabledOtherInputs.removeValue(forKey: id)
       inputTriggers[id] = InputTrigger(
         name: name, inputValue: inputValue, otherInputValue: other == inputValue ? nil : other)
       // Seed with the latest observed input so enabling the trigger doesn't
@@ -334,6 +338,7 @@ final class DisplayMonitor: ObservableObject {
         lastObservedInputs[id] = current
       }
     } else {
+      disabledOtherInputs[id] = inputTriggers[id]?.otherInputValue
       inputTriggers.removeValue(forKey: id)
       lastObservedInputs.removeValue(forKey: id)
       unreadableStreaks.removeValue(forKey: id)
