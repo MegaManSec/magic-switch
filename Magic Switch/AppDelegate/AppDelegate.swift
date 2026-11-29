@@ -902,7 +902,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
 
   /// A monitor's VCP `0x60` input switched to the other Mac's input (runs on
   /// main). Hands peripherals to the peer if any are on this Mac. Returns
-  /// `false` while Bluetooth is busy or the peer is unreachable;
+  /// `false` while `canTakeAllPeripherals` refuses or the peer is unreachable;
   /// `performFullSetCommand` reports the other refusals.
   private func handleTriggerDisplayInputDeselected(_ name: String, newInputValue: Int) -> Bool {
     guard canTakeAllPeripherals else { return false }
