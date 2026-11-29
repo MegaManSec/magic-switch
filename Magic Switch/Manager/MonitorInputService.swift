@@ -33,19 +33,23 @@ enum MonitorInputService {
   }
 
   /// Reads VCP `0x60` (Input Source) for `displayID` synchronously.
-  /// Call from a background queue — each DDC/CI read sleeps ~40 ms while the
-  /// monitor prepares its I2C reply.
+  /// Call from one serial background queue — each DDC/CI read sleeps ~40 ms
+  /// while the monitor prepares its I2C reply.
   static func readInputSource(for displayID: CGDirectDisplayID) -> Int? {
     #if !APP_STORE
       guard let bridge = IOAVBridge.shared else { return nil }
-      guard let service = matchingAVService(for: displayID, bridge: bridge) else { return nil }
+      guard
+        let service = services[displayID] ?? matchingAVService(for: displayID, bridge: bridge)
+      else { return nil }
 
       for _ in 0..<2 {
         if let value = readVCP60(service: service, bridge: bridge) {
+          services[displayID] = service
           return value
         }
         usleep(20_000)
       }
+      services.removeValue(forKey: displayID)
       return nil
     #else
       return nil
@@ -62,8 +66,12 @@ enum MonitorInputService {
       static let edidHeader: [UInt8] = [0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00]
     }
 
+    /// The service that last answered for each display.
+    private static var services: [CGDirectDisplayID: CFTypeRef] = [:]
+
     private final class IOAVBridge {
-      typealias CreateWithServiceFn = @convention(c) (CFAllocator?, io_service_t) -> CFTypeRef?
+      typealias CreateWithServiceFn =
+        @convention(c) (CFAllocator?, io_service_t) -> Unmanaged<CFTypeRef>?
       typealias WriteI2CFn =
         @convention(c) (CFTypeRef, UInt32, UInt32, UnsafeMutablePointer<UInt8>, UInt32) -> IOReturn
       typealias ReadI2CFn =
@@ -117,7 +125,7 @@ enum MonitorInputService {
             entry, "Location" as CFString, kCFAllocatorDefault, 0
           )?.takeRetainedValue() as? String
         guard location == "External",
-          let avService = bridge.createWithService(kCFAllocatorDefault, entry)
+          let avService = bridge.createWithService(kCFAllocatorDefault, entry)?.takeRetainedValue()
         else { continue }
 
         externalServices.append(avService)
