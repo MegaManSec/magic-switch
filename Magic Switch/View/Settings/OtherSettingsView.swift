@@ -136,12 +136,6 @@ struct OtherSettingsView: View {
           .help("Re-scan the displays connected to this Mac.")
           .accessibilityLabel("Refresh connected displays")
         }
-      } footer: {
-        Text(
-          "Plugging this Mac into a marked display brings your peripherals here, like docking a laptop at a desk."
-        )
-        .font(.callout)
-        .foregroundColor(.secondary)
       }
       #if !APP_STORE
         if MonitorInputService.isSupported {
@@ -193,12 +187,6 @@ struct OtherSettingsView: View {
                 .accessibilityLabel("Refresh monitor inputs")
               }
             }
-          } footer: {
-            Text(
-              "For one monitor cabled to both Macs: switching its input to this Mac brings your peripherals here. If the monitor disconnects from this Mac while it shows your other Mac, mark it in the section above instead."
-            )
-            .font(.callout)
-            .foregroundColor(.secondary)
           }
         }
       #endif

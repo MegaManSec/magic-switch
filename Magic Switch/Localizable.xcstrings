@@ -1505,16 +1505,6 @@
         }
       }
     },
-    "For one monitor cabled to both Macs: switching its input to this Mac brings your peripherals here. If the monitor disconnects from this Mac while it shows your other Mac, mark it in the section above instead." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Para un monitor conectado por cable a ambos Macs: al cambiar su entrada a este Mac, tus periféricos pasan aquí. Si el monitor se desconecta de este Mac mientras muestra tu otro Mac, márcalo en la sección de arriba."
-          }
-        }
-      }
-    },
     "Forget %@" : {
       "localizations" : {
         "es" : {
@@ -2572,16 +2562,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enviando ping a %@…"
-          }
-        }
-      }
-    },
-    "Plugging this Mac into a marked display brings your peripherals here, like docking a laptop at a desk." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conectar este Mac a una pantalla marcada trae aquí tus periféricos, como al conectar un portátil en tu escritorio."
           }
         }
       }
