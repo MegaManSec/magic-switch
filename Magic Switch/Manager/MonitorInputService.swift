@@ -36,18 +36,32 @@ enum MonitorInputService {
       guard
         let service = services[displayID] ?? matchingAVService(for: displayID, bridge: bridge)
       else { return nil }
+      services[displayID] = service
 
       for _ in 0..<2 {
         if let value = readVCP60(service: service, bridge: bridge) {
-          services[displayID] = service
+          failedReads.removeValue(forKey: displayID)
           return value
         }
         usleep(20_000)
       }
-      services.removeValue(forKey: displayID)
+      let failed = (failedReads[displayID] ?? 0) + 1
+      failedReads[displayID] = failed
+      if failed % Constants.failedReadsBeforeRematch == 0 {
+        services.removeValue(forKey: displayID)
+      }
       return nil
     #else
       return nil
+    #endif
+  }
+
+  /// Match every display to its service again on the next read. Call from the
+  /// same queue as `readInputSource`.
+  static func forgetServices() {
+    #if !APP_STORE
+      services.removeAll()
+      failedReads.removeAll()
     #endif
   }
 
@@ -59,10 +73,14 @@ enum MonitorInputService {
       static let vcpInputSource: UInt8 = 0x60
       static let replyWaitMicros: useconds_t = 40_000
       static let edidHeader: [UInt8] = [0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00]
+      static let failedReadsBeforeRematch = 5
     }
 
-    /// The service that last answered for each display.
+    /// The service matched to each display.
     private static var services: [CGDirectDisplayID: CFTypeRef] = [:]
+
+    /// Failed reads in a row per display.
+    private static var failedReads: [CGDirectDisplayID: Int] = [:]
 
     private final class IOAVBridge {
       typealias CreateWithServiceFn =

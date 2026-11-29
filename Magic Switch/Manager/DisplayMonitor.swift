@@ -419,6 +419,7 @@ final class DisplayMonitor: ObservableObject {
       scheduleReconcile()
       return
     }
+    ddcQueue.async { MonitorInputService.forgetServices() }
     let settling = Date() < wakeSettleDeadline
     if !settling { retryDocks.removeAll() }
     let onlineIDs = Set(online.map { $0.id })
@@ -508,7 +509,8 @@ final class DisplayMonitor: ObservableObject {
     let timer = DispatchSource.makeTimerSource(queue: .main)
     timer.schedule(
       deadline: .now() + Constants.inputPollInterval,
-      repeating: Constants.inputPollInterval)
+      repeating: Constants.inputPollInterval,
+      leeway: .milliseconds(300))
     timer.setEventHandler { [weak self] in self?.pollInputs() }
     timer.resume()
     inputPollTimer = timer
