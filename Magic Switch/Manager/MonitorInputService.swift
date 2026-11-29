@@ -113,6 +113,7 @@ enum MonitorInputService {
       let targetSerial = CGDisplaySerialNumber(displayID)
 
       var externalServices: [CFTypeRef] = []
+      var matches: [CFTypeRef] = []
       while case let entry = IOIteratorNext(iterator), entry != 0 {
         defer { IOObjectRelease(entry) }
         let location =
@@ -129,8 +130,12 @@ enum MonitorInputService {
           edid.vendor == targetVendor && edid.model == targetModel
             && (edid.serial == targetSerial || targetSerial == 0)
         {
-          return avService
+          matches.append(avService)
         }
+      }
+      // Identical monitors without serials can't be told apart.
+      if !matches.isEmpty {
+        return matches.count == 1 ? matches[0] : nil
       }
 
       // Single external display fallback when EDID serial/match is unavailable.
