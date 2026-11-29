@@ -782,7 +782,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
   /// everything, then connect each peripheral locally. Shows "receiving"
   /// immediately; no preflight is needed because `executeCommand(.unregisterAll)`
   /// *is* the preflight — if it fails, nothing has changed locally yet.
-  /// Shared by the menu's full-set switch and the display trigger. Safe when
+  /// Shared by the menu's full-set switch and `takeAllPeripheralsIfAway`. Safe when
   /// some peripherals are already on this Mac: the peer only releases what it
   /// holds, and `connectPeripheralFromPeer` adopts an already-live connection.
   private func takeAllPeripherals(from device: NetworkDevice) {
@@ -935,7 +935,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
   /// menu there's no clicked row to target: use the trusted peer, or fall
   /// back to a plain local grab when none is registered — the trigger is a
   /// claim on the peripherals either way. `onTake` fires once a take is
-  /// actually going to happen, so the display trigger can announce itself.
+  /// actually going to happen, so the display and monitor triggers can
+  /// announce themselves.
   /// Returns `false` when the guards refuse it up front.
   @discardableResult
   private func takeAllPeripheralsIfAway(onTake: @escaping () -> Void = {}) -> Bool {
