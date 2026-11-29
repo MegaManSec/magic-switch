@@ -661,11 +661,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
   /// the display trigger because it has to work while the peer is asleep (an
   /// unreachable peer isn't holding the peripherals anymore); `send` and
   /// `toggle` need the peer awake anyway, so they go through the menu's
-  /// health-checked path.
-  private func performFullSetCommand(_ direction: SwitchDirection) {
+  /// health-checked path. `onSwitch` fires once a switch is actually going to
+  /// happen.
+  private func performFullSetCommand(
+    _ direction: SwitchDirection, onSwitch: @escaping () -> Void = {}
+  ) {
     switch direction {
     case .take:
-      takeAllPeripheralsIfAway()
+      takeAllPeripheralsIfAway(onTake: onSwitch)
     case .send, .toggle:
       // Reachability is left to the live health check in `performSwitch`,
       // not the last poll; the other refusals mirror the menu's greyed row.
@@ -680,7 +683,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
         return
       }
       guard let device = networkStore.networkDevices.first else { return }
-      performSwitch(with: device, direction: direction)
+      performSwitch(with: device, direction: direction, onSwitch: onSwitch)
     }
   }
 
@@ -691,7 +694,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
   /// (full-set `take` goes through `takeAllPeripheralsIfAway` instead — see
   /// `performFullSetCommand`). `checkHealth` confirms the peer can accept an
   /// authenticated command before we touch any local Bluetooth state.
-  private func performSwitch(with device: NetworkDevice, direction: SwitchDirection = .toggle) {
+  private func performSwitch(
+    with device: NetworkDevice, direction: SwitchDirection = .toggle,
+    onSwitch: @escaping () -> Void = {}
+  ) {
     // Don't start a full-set switch while a per-peripheral pair/handoff is in
     // flight: it would issue a re-entrant connect/unregister on a peripheral
     // that's already transitioning. The dropdown disables the Mac row for this
@@ -710,7 +716,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
             guard let self = self else { return }
             self.bluetoothStore.isFullSetSwitchPending = false
             guard !self.bluetoothStore.isAnyPeripheralTransitioning else { return }
-            self.handleSwitchAction(status: status, device: device, direction: direction)
+            self.handleSwitchAction(
+              status: status, device: device, direction: direction, onSwitch: onSwitch)
           }
         case .failure(let error):
           self.bluetoothStore.isFullSetSwitchPending = false
@@ -735,19 +742,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
   private func handleSwitchAction(
     status: BluetoothPeripheralStore.ConnectionStatus,
     device: NetworkDevice,
-    direction: SwitchDirection
+    direction: SwitchDirection,
+    onSwitch: () -> Void
   ) {
     switch status {
     case .allConnected,
       .partial where direction == .send:
       // `checkHealth` already received an authenticated PING reply, so the
       // handoff can release locally without a second preflight connection.
+      onSwitch()
       beginTransfer(.sending)
       performHandoffToPeer(device: device)
     case .allDisconnected:
       // An explicit `send` is idempotent: nothing on this Mac means nothing
       // to do — a repeated hotkey must not turn into a take.
       guard direction != .send else { return }
+      onSwitch()
       takeAllPeripherals(from: device)
     case .partial:
       NotificationManager.showNotification(
@@ -893,9 +903,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
         bluetoothStore.connectionState(for: $0.id) == .connected
       })
     else { return false }
-    switch networkStore.switchBlocker() {
-    case nil, .unreachable(_)?:
-      let inputLabel = MonitorInputService.label(for: newInputValue)
+    let inputLabel = MonitorInputService.label(for: newInputValue)
+    performFullSetCommand(.send) {
       NotificationManager.showNotification(
         title: String(localized: "Monitor Input Switched"),
         body: String(
@@ -903,10 +912,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
             "\(name) switched to \(inputLabel) — sending your peripherals to the other Mac."),
         identifier: "display-input-send-switch"
       )
-    default:
-      break
     }
-    performFullSetCommand(.send)
     return true
   }
 
