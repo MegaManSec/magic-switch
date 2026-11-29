@@ -831,6 +831,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
     displayMonitor.onTriggerDisplaysConnected = { [weak self] names, onWake in
       self?.handleTriggerDisplaysConnected(names, onWake: onWake) ?? false
     }
+    displayMonitor.onTriggerDisplayInputSelected = { [weak self] name, inputValue in
+      self?.handleTriggerDisplayInputSelected(name, inputValue: inputValue) ?? false
+    }
+    displayMonitor.onTriggerDisplayInputDeselected = { [weak self] name, newInputValue in
+      self?.handleTriggerDisplayInputDeselected(name, newInputValue: newInputValue) ?? false
+    }
     displayMonitor.start()
   }
 
@@ -860,6 +866,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
         identifier: "display-trigger-switch"
       )
     }
+  }
+
+  /// A monitor's VCP `0x60` input switched to this Mac's configured port
+  /// (runs on main).
+  private func handleTriggerDisplayInputSelected(_ name: String, inputValue: Int) -> Bool {
+    let inputLabel = MonitorInputService.label(for: inputValue)
+    return takeAllPeripheralsIfAway {
+      NotificationManager.showNotification(
+        title: String(localized: "Monitor Input Switched"),
+        body: String(
+          localized:
+            "\(name) switched to \(inputLabel) — switching your peripherals to this Mac."),
+        identifier: "display-input-trigger-switch"
+      )
+    }
+  }
+
+  /// A monitor's VCP `0x60` input switched away from this Mac's configured
+  /// port to another input (runs on main). Hands peripherals to the peer if
+  /// Bluetooth is idle and a trusted peer is available.
+  private func handleTriggerDisplayInputDeselected(_ name: String, newInputValue: Int) -> Bool {
+    guard canTakeAllPeripherals, networkStore.switchBlocker() == nil else { return false }
+    let inputLabel = MonitorInputService.label(for: newInputValue)
+    NotificationManager.showNotification(
+      title: String(localized: "Monitor Input Switched"),
+      body: String(
+        localized:
+          "\(name) switched to \(inputLabel) — sending your peripherals to the other Mac."),
+      identifier: "display-input-send-switch"
+    )
+    performFullSetCommand(.send)
+    return true
   }
 
   /// Take the full set onto this Mac in response to an automatic or external

@@ -36,6 +36,7 @@
 		0A00002000000000000000B6 /* UpdateChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A00002000000000000000A6 /* UpdateChecker.swift */; };
 		0A00003000000000000000B7 /* SleepMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A00003000000000000000A7 /* SleepMonitor.swift */; };
 		0A00004000000000000000B8 /* DisplayMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A00004000000000000000A8 /* DisplayMonitor.swift */; };
+		0A0000F000000000000000B1 /* MonitorInputService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0000F000000000000000A1 /* MonitorInputService.swift */; };
 		0A00005000000000000000B9 /* SwitchURLCommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A00005000000000000000A9 /* SwitchURLCommand.swift */; };
 		0A00006000000000000000BB /* HotkeyManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A00006000000000000000AB /* HotkeyManager.swift */; };
 		0A00007000000000000000BC /* PeripheralBattery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A00007000000000000000AC /* PeripheralBattery.swift */; };
@@ -83,6 +84,7 @@
 		0A00002000000000000000A6 /* UpdateChecker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateChecker.swift; sourceTree = "<group>"; };
 		0A00003000000000000000A7 /* SleepMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepMonitor.swift; sourceTree = "<group>"; };
 		0A00004000000000000000A8 /* DisplayMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplayMonitor.swift; sourceTree = "<group>"; };
+		0A0000F000000000000000A1 /* MonitorInputService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonitorInputService.swift; sourceTree = "<group>"; };
 		0A00005000000000000000A9 /* SwitchURLCommand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwitchURLCommand.swift; sourceTree = "<group>"; };
 		0A00006000000000000000AB /* HotkeyManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotkeyManager.swift; sourceTree = "<group>"; };
 		0A00007000000000000000AC /* PeripheralBattery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PeripheralBattery.swift; sourceTree = "<group>"; };
@@ -133,6 +135,7 @@
 				076AB1FE2CE9D690004D45F0 /* ServicePublisher.swift */,
 				0A00003000000000000000A7 /* SleepMonitor.swift */,
 				0A00004000000000000000A8 /* DisplayMonitor.swift */,
+				0A0000F000000000000000A1 /* MonitorInputService.swift */,
 				0A00007000000000000000AC /* PeripheralBattery.swift */,
 				0A00008000000000000000AD /* AdvertisingDiagnostics.swift */,
 				0A00009000000000000000AE /* DialbackAddresses.swift */,
@@ -349,6 +352,7 @@
 				076AB21F2CE9D690004D45F0 /* ServicePublisher.swift in Sources */,
 				0A00003000000000000000B7 /* SleepMonitor.swift in Sources */,
 				0A00004000000000000000B8 /* DisplayMonitor.swift in Sources */,
+				0A0000F000000000000000B1 /* MonitorInputService.swift in Sources */,
 				0A00001000000000000000B1 /* SecureChannel.swift in Sources */,
 				0A00001000000000000000B2 /* PairingStore.swift in Sources */,
 				0A00001000000000000000B3 /* IncomingConnection.swift in Sources */,
