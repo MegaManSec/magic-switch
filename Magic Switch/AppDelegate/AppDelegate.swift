@@ -746,13 +746,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
     onSwitch: () -> Void
   ) {
     switch status {
-    case .allConnected,
-      .partial where direction == .send:
+    case .allConnected:
       // `checkHealth` already received an authenticated PING reply, so the
       // handoff can release locally without a second preflight connection.
       onSwitch()
       beginTransfer(.sending)
       performHandoffToPeer(device: device)
+    case .partial where direction == .send:
+      // The full-set rollback would also reconnect the peripherals the peer holds.
+      onSwitch()
+      for peripheral in bluetoothStore.peripherals
+      where bluetoothStore.connectionState(for: peripheral.id) == .connected {
+        bluetoothStore.sendPeripheralToPeer(peripheral)
+      }
     case .allDisconnected:
       // An explicit `send` is idempotent: nothing on this Mac means nothing
       // to do — a repeated hotkey must not turn into a take.
