@@ -7,7 +7,7 @@ import IOKit
 enum MonitorInputService {
   /// Whether DDC/CI input reading is available in this build and on this host.
   static var isSupported: Bool {
-    #if !APP_STORE
+    #if !APP_STORE && arch(arm64)
       return IOAVBridge.shared != nil
     #else
       return false
