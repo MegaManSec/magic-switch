@@ -416,7 +416,9 @@ struct OtherSettingsView: View {
             }
           }
           Spacer()
-          if let configured, let current, current != configured {
+          if let configured, let current, current != configured,
+            current != displayMonitor.inputTriggers[row.id]?.otherInputValue
+          {
             Button("Use \(MonitorInputService.label(for: current))") {
               displayMonitor.setInputTrigger(id: row.id, name: row.name, inputValue: current)
             }

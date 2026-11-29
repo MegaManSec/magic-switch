@@ -550,6 +550,7 @@ final class DisplayMonitor: ObservableObject {
             let streak = (self.unreadableStreaks[display.id] ?? 0) + 1
             self.unreadableStreaks[display.id] = streak
             guard streak >= Constants.unreadableReadsBeforeSentinel else { continue }
+            self.currentDisplayInputs.removeValue(forKey: display.id)
             observed = Constants.unreadableInputSentinel
           }
           let previous = self.lastObservedInputs[display.id]
