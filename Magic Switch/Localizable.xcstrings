@@ -1505,12 +1505,12 @@
         }
       }
     },
-    "For one monitor cabled to both Macs: switching its input to this Mac brings your peripherals here. No cable moves, so the section above never sees it." : {
+    "For one monitor cabled to both Macs: switching its input to this Mac brings your peripherals here. If the monitor disconnects from this Mac while it shows your other Mac, mark it in the section above instead." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Para un monitor conectado por cable a ambos Macs: al cambiar su entrada a este Mac, tus periféricos pasan aquí. Ningún cable se mueve, así que la sección de arriba no lo detecta."
+            "value" : "Para un monitor conectado por cable a ambos Macs: al cambiar su entrada a este Mac, tus periféricos pasan aquí. Si el monitor se desconecta de este Mac mientras muestra tu otro Mac, márcalo en la sección de arriba."
           }
         }
       }
