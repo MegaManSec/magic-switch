@@ -348,7 +348,7 @@ final class DisplayMonitor: ObservableObject {
   /// Read VCP `0x60` once for all currently online external displays so the
   /// Settings UI can show their live input values. Main-thread only.
   func refreshCurrentInputs() {
-    guard MonitorInputService.isSupported, !isAsleep else { return }
+    guard MonitorInputService.isSupported, isInputSwitchingEnabled, !isAsleep else { return }
     let displays = connectedDisplays
     guard !displays.isEmpty else { return }
     ddcQueue.async { [weak self] in
