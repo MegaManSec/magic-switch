@@ -22,8 +22,8 @@ LIGHT="#EAEAEA"
 NUMFONT="/System/Library/Fonts/Supplemental/Arial Bold.ttf"   # badge + legend numbers
 TEXTFONT="/System/Library/Fonts/SFNS.ttf"                     # legend body (San Francisco)
 
-# Pre-render badge glyphs 1..10 (36px circle, centered black number).
-for n in 1 2 3 4 5 6 7 8 9 10; do
+# Pre-render badge glyphs 1..15 (36px circle, centered black number).
+for n in $(seq 1 15); do
   magick -size 40x40 xc:none \
     -fill "$YELLOW" -draw "circle 20,20 20,2" \
     -gravity center -font "$NUMFONT" -pointsize $(( ${#n} > 1 ? 19 : 23 )) -fill black -annotate +0+0 "$n" \
@@ -115,40 +115,56 @@ annotate macs-tab "#282828" 0 88 490 47 \
 # clear of each capture's rounded bottom corners. other-tab-displays.png is
 # a later capture at mid's scroll position (+8,-6) with the per-display wake
 # button; it replaces mid down to the flat gap above Updates, where mid
-# resumes 75 px lower because the old wake toggle row is gone. The overlay
+# resumes 75 px lower because the old wake toggle row is gone.
+# other-tab-monitor.png is a later capture of both display sections with
+# their footers (+8,-987 against the stitch). It replaces the stitch from the
+# gap above the display section to the gap above Updates, keeping the 67 px
+# a footer leaves above the next heading. The overlay
 # scrollbar is painted out, and the top-right corner, which showed the
 # desktop through it, is the top-left one mirrored.
 if [ -f "$RAW/other-tab-top.png" ]; then
   magick \
     \( "$RAW/other-tab-top.png"      -crop 1184x858+0+0   +repage \) \
-    \( "$RAW/other-tab-displays.png" -crop 1184x433+8+207 +repage \) \
+    \( "$RAW/other-tab-displays.png" -crop 1184x242+8+207 +repage \) \
+    \( "$RAW/other-tab-monitor.png"  -crop 1184x758+8+113 +repage \) \
+    \( "$RAW/other-tab-displays.png" -crop 1184x22+8+618  +repage \) \
     \( "$RAW/other-tab-mid.png"      -crop 1184x143+4+721 +repage \) \
     \( "$RAW/other-tab-bottom.png"   -crop 1184x435+2+439 +repage \) \
-    -append -fill "#1E1E1E" -draw "rectangle 1160,94 1183,1868" \
+    -append -fill "#1E1E1E" -draw "rectangle 1160,94 1183,2457" \
     \( "$RAW/other-tab-top.png" -crop 24x24+0+0 +repage -flop \) -geometry +1160+0 -composite \
     "$RAW/other-tab.png"
 fi
-annotate other-tab "#1E1E1E" 517 88 1915 47 \
+annotate other-tab "#1E1E1E" 752 88 2504 47 \
 "1 1028 222 1056 222
 2 1028 297 1056 297
 3 1028 482 1056 482
 4 1028 557 1056 557
 5 1028 632 1056 632
 6 980 826 1008 826
-7 245 1197 203 1197
-8 918 1212 946 1212
-9 1114 1349 1114 1391
-10 1028 1560 1056 1560" \
+7 245 1206 203 1206
+8 925 1205 953 1205
+9 1116 1351 1116 1391
+10 1028 1479 1056 1479
+11 1028 1554 1056 1554
+12 278 1645 236 1645
+13 940 1733 970 1733
+14 1114 1938 1114 1980
+15 1028 2149 1056 2149" \
 "1|Open at Login — start Magic Switch when you log in
 2|Bluetooth fallback — connect when the network blocks the Macs
 3|Release peripherals to the other Mac when this Mac sleeps or shuts down
 4|Reconnect peripherals automatically if they drop
 5|Hand over peripherals paired to both Macs without re-pairing
 6|Record a shortcut — send, take, or toggle every peripheral from anywhere
-7|A marked display — when it connects, peripherals switch to this Mac
+7|A marked display — plugging this Mac into it switches peripherals here
 8|Also switch when this Mac wakes with that display connected
-9|Check for updates now
-10|Install updates by themselves — downloaded in the background"
+9|Read each monitor's input again
+10|Take peripherals when a monitor cabled to both Macs switches here
+11|Send them when it switches to your other Mac
+12|A monitor, with the input that shows this Mac
+13|The input that shows your other Mac
+14|Check for updates now
+15|Install updates by themselves — downloaded in the background"
 
 # ---- Menu (translucent material background, smaller legend) ----
 annotate menu "#25272A" 150 24 405 36 \
