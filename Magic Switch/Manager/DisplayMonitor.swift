@@ -67,9 +67,9 @@ final class DisplayMonitor: ObservableObject {
     /// Generous on purpose: it never delays a genuine trigger (a display
     /// absent at sleep is exempt); it only shields re-appearances.
     static let wakeSettleWindow: TimeInterval = 30
-    /// How long after wake a wake-display take waits, so peripherals still
-    /// bonded to this Mac can reconnect on their own first. Matches the
-    /// store's `wakeReclaimDelay`.
+    /// How long after wake a wake-display take, and the first monitor input
+    /// poll, waits, so peripherals still bonded to this Mac can reconnect on
+    /// their own first. Matches the store's `wakeReclaimDelay`.
     static let wakeTakeDelay: TimeInterval = 5
     /// Upper bound for `CGGetOnlineDisplayList`.
     static let maxDisplays: UInt32 = 16
@@ -200,7 +200,8 @@ final class DisplayMonitor: ObservableObject {
   /// Main-only.
   private var wakeTakePending = false
 
-  /// Earliest a wake-display take may start. Main-only.
+  /// Earliest a wake-display take or a monitor input poll may start.
+  /// Main-only.
   private var wakeTakeNotBefore: Date = .distantPast
 
   /// Debounce timer for `reconcile()`; see `Constants.reconcileDebounce`.
@@ -517,7 +518,7 @@ final class DisplayMonitor: ObservableObject {
   }
 
   private func pollInputs() {
-    guard !isAsleep, !isPollingInputs else { return }
+    guard !isAsleep, !isPollingInputs, Date() >= wakeTakeNotBefore else { return }
     let targets = connectedDisplays.filter { inputTriggers[$0.id] != nil }
     guard !targets.isEmpty else {
       updateInputPollTimer()
