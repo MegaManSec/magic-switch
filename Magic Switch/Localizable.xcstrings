@@ -334,6 +334,40 @@
         }
       }
     },
+    "%@ switched to %@ — sending your peripherals to the other Mac." : {
+      "comment" : "%1$@ is a monitor name, %2$@ the input it switched to, e.g. HDMI 2",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ switched to %2$@ — sending your peripherals to the other Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ cambió a %2$@: enviando tus periféricos al otro Mac."
+          }
+        }
+      }
+    },
+    "%@ switched to %@ — switching your peripherals to this Mac." : {
+      "comment" : "%1$@ is a monitor name, %2$@ the input it switched to, e.g. HDMI 2",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ switched to %2$@ — switching your peripherals to this Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ cambió a %2$@: pasando tus periféricos a este Mac."
+          }
+        }
+      }
+    },
     "%@ was found nearby over Bluetooth." : {
       "localizations" : {
         "es" : {
@@ -596,6 +630,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Permite Magic Switch en Ajustes del Sistema → Privacidad y seguridad → Bluetooth."
+          }
+        }
+      }
+    },
+    "Also send peripherals to your other Mac when a monitor below switches to the input you choose for it. For when your other Mac can't read the monitor, for example with the App Store version." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envía también los periféricos a tu otro Mac cuando un monitor de la lista cambie a la entrada que elijas para él. Para cuando tu otro Mac no puede leer el monitor, por ejemplo con la versión de la App Store."
           }
         }
       }
@@ -947,6 +991,16 @@
         }
       }
     },
+    "Connect a DDC/CI display to this Mac and it will appear here." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conecta a este Mac una pantalla con DDC/CI y aparecerá aquí."
+          }
+        }
+      }
+    },
     "Connect a display to this Mac and it will appear here." : {
       "localizations" : {
         "es" : {
@@ -1271,6 +1325,33 @@
         }
       }
     },
+    "Current: %@ (%lld)" : {
+      "comment" : "%1$@ is a monitor input such as HDMI 2, %2$lld its raw VCP 0x60 value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Current: %1$@ (%2$lld)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actual: %1$@ (%2$lld)"
+          }
+        }
+      }
+    },
+    "DDC/CI input unavailable" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrada DDC/CI no disponible"
+          }
+        }
+      }
+    },
     "Didn't disconnect." : {
       "localizations" : {
         "es" : {
@@ -1447,6 +1528,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Olvidar %@: ya no provocará un cambio al conectarse."
+          }
+        }
+      }
+    },
+    "Forget input trigger for %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Olvidar el disparador de entrada de %@"
+          }
+        }
+      }
+    },
+    "Forget input trigger for %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Olvidar el disparador de entrada de %@."
           }
         }
       }
@@ -1902,6 +2003,26 @@
         }
       }
     },
+    "Monitor Input Switched" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La entrada del monitor cambió"
+          }
+        }
+      }
+    },
+    "Monitor Input Switching" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambio de entrada del monitor"
+          }
+        }
+      }
+    },
     "Mouse" : {
       "localizations" : {
         "es" : {
@@ -1992,6 +2113,16 @@
         }
       }
     },
+    "Not connected · On %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No conectado · En %@"
+          }
+        }
+      }
+    },
     "Not found." : {
       "localizations" : {
         "es" : {
@@ -2008,6 +2139,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sin emparejar"
+          }
+        }
+      }
+    },
+    "Not set" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin elegir"
           }
         }
       }
@@ -2391,6 +2532,16 @@
         }
       }
     },
+    "Peripherals go to your other Mac when %@ switches to this input." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los periféricos pasan a tu otro Mac cuando %@ cambia a esta entrada."
+          }
+        }
+      }
+    },
     "Ping" : {
       "comment" : "Button: send a test message to the other Mac",
       "localizations" : {
@@ -2458,6 +2609,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Salir"
+          }
+        }
+      }
+    },
+    "Re-read the active input source (VCP 0x60) from connected displays." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vuelve a leer la entrada activa (VCP 0x60) de las pantallas conectadas."
           }
         }
       }
@@ -2578,6 +2739,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Actualizar pantallas conectadas"
+          }
+        }
+      }
+    },
+    "Refresh monitor inputs" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizar las entradas de los monitores"
           }
         }
       }
@@ -2793,6 +2964,16 @@
         }
       }
     },
+    "Send peripherals when a monitor switches to your other Mac" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar periféricos cuando un monitor cambie a tu otro Mac"
+          }
+        }
+      }
+    },
     "Send this peripheral to the other Mac, which takes it over automatically." : {
       "localizations" : {
         "es" : {
@@ -2964,6 +3145,23 @@
         }
       }
     },
+    "Switch %@ to your other Mac and back, then choose its input here. If it isn't listed, this Mac can't read %@ while it shows your other Mac." : {
+      "comment" : "Both %1$@ and %2$@ are the same monitor name",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Switch %1$@ to your other Mac and back, then choose its input here. If it isn't listed, this Mac can't read %2$@ while it shows your other Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambia %1$@ a tu otro Mac y vuelve, y después elige aquí su entrada. Si no aparece, este Mac no puede leer %2$@ mientras muestra tu otro Mac."
+          }
+        }
+      }
+    },
     "Switch by reconnecting instead of re-pairing. A peripheral paired to both Macs is then handed over without re-pairing, so it switches faster and stays paired to both. Off by default; not for Apple's Magic keyboard, trackpad, or mouse, which reconnect to the last Mac." : {
       "localizations" : {
         "es" : {
@@ -3010,6 +3208,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cambia los periféricos entre este Mac y %@."
+          }
+        }
+      }
+    },
+    "Switch peripherals to this Mac automatically when a selected monitor's input (DisplayPort, HDMI, etc.) switches to this Mac." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pasa los periféricos a este Mac automáticamente cuando la entrada de un monitor seleccionado (DisplayPort, HDMI, etc.) cambie a este Mac."
           }
         }
       }
@@ -3199,6 +3407,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Traer periféricos a este Mac"
+          }
+        }
+      }
+    },
+    "Take peripherals when monitor input switches" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traer periféricos cuando cambie la entrada del monitor"
           }
         }
       }
@@ -3423,6 +3641,33 @@
         }
       }
     },
+    "Triggers on %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se activa con %@"
+          }
+        }
+      }
+    },
+    "Triggers on %@ · Current: %@" : {
+      "comment" : "%1$@ is the input that switches peripherals here, %2$@ the monitor's current input, e.g. HDMI 2",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Triggers on %1$@ · Current: %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se activa con %1$@ · Actual: %2$@"
+          }
+        }
+      }
+    },
     "Trust" : {
       "localizations" : {
         "es" : {
@@ -3582,6 +3827,16 @@
         }
       }
     },
+    "Use %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar %@"
+          }
+        }
+      }
+    },
     "Uses an older kind of Bluetooth pairing. Each time it moves to a Mac, type %@ on it, then press Return." : {
       "localizations" : {
         "es" : {
@@ -3708,6 +3963,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tu otro Mac no respondió. Asegúrate de que Magic Switch se está ejecutando en él."
+          }
+        }
+      }
+    },
+    "Your other Mac's input" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrada de tu otro Mac"
           }
         }
       }
