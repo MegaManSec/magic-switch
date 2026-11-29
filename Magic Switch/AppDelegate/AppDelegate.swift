@@ -884,22 +884,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
   }
 
   /// A monitor's VCP `0x60` input switched to the other Mac's input (runs on
-  /// main). Hands peripherals to the peer if they're all on this Mac,
-  /// Bluetooth is idle and a trusted peer is available.
+  /// main). Hands peripherals to the peer if any are on this Mac and
+  /// Bluetooth is idle; `performFullSetCommand` reports the other refusals.
   private func handleTriggerDisplayInputDeselected(_ name: String, newInputValue: Int) -> Bool {
-    guard canTakeAllPeripherals, networkStore.switchBlocker() == nil,
-      bluetoothStore.peripherals.allSatisfy({
+    guard canTakeAllPeripherals,
+      bluetoothStore.peripherals.contains(where: {
         bluetoothStore.connectionState(for: $0.id) == .connected
       })
     else { return false }
-    let inputLabel = MonitorInputService.label(for: newInputValue)
-    NotificationManager.showNotification(
-      title: String(localized: "Monitor Input Switched"),
-      body: String(
-        localized:
-          "\(name) switched to \(inputLabel) — sending your peripherals to the other Mac."),
-      identifier: "display-input-send-switch"
-    )
+    switch networkStore.switchBlocker() {
+    case nil, .unreachable(_)?:
+      let inputLabel = MonitorInputService.label(for: newInputValue)
+      NotificationManager.showNotification(
+        title: String(localized: "Monitor Input Switched"),
+        body: String(
+          localized:
+            "\(name) switched to \(inputLabel) — sending your peripherals to the other Mac."),
+        identifier: "display-input-send-switch"
+      )
+    default:
+      break
+    }
     performFullSetCommand(.send)
     return true
   }
