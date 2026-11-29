@@ -690,7 +690,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
   // MARK: - Action Handlers
 
   /// Runs the switch handoff with `device`. Triggered by clicking a Mac row in
-  /// the menu (`toggle`) and by the URL scheme's full-set `send` and `toggle`
+  /// the menu (`toggle`) and by `performFullSetCommand`'s `send` and `toggle`
   /// (full-set `take` goes through `takeAllPeripheralsIfAway` instead — see
   /// `performFullSetCommand`). `checkHealth` confirms the peer can accept an
   /// authenticated command before we touch any local Bluetooth state.
@@ -840,10 +840,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
     }
   }
 
-  /// Wire the display trigger: when a display the user marked in Settings →
-  /// Other connects, take the full set onto this Mac via
-  /// `takeAllPeripheralsIfAway` — never a send, and it works while the other
-  /// Mac sleeps.
+  /// Wire the display triggers: when a display the user marked in Settings →
+  /// Other connects, or a monitor switches to this Mac's input, take the full
+  /// set onto this Mac via `takeAllPeripheralsIfAway`, which works while the
+  /// other Mac sleeps. A monitor switching to the other Mac's input sends.
   private func setupDisplayTrigger() {
     displayMonitor.onTriggerDisplaysConnected = { [weak self] names, onWake in
       self?.handleTriggerDisplaysConnected(names, onWake: onWake) ?? false
@@ -926,7 +926,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
   }
 
   /// Take the full set onto this Mac in response to an automatic or external
-  /// claim — the display trigger, the URL scheme's full-set `take` — with the
+  /// claim — the display and monitor input triggers, a full-set `take` — with the
   /// same guards as the menu switch, plus two of its own: this Mac must be
   /// awake with Bluetooth healthy — such a trigger must never ask the peer to
   /// release peripherals this Mac then can't take — and "everything already
