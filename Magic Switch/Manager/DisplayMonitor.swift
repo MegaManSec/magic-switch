@@ -367,7 +367,7 @@ final class DisplayMonitor: ObservableObject {
     ddcQueue.async { [weak self] in
       let value = MonitorInputService.readInputSource(for: display.displayID)
       DispatchQueue.main.async {
-        guard let self, let value, self.connectedDisplays.contains(display),
+        guard let self, let value, self.connectedDisplays.contains(where: { $0.id == id }),
           let trigger = self.inputTriggers[id], trigger.inputValue == shown,
           value != trigger.otherInputValue
         else { return }
@@ -402,7 +402,8 @@ final class DisplayMonitor: ObservableObject {
       }
       DispatchQueue.main.async {
         guard let self else { return }
-        for display in displays where self.connectedDisplays.contains(display) {
+        let onlineIDs = Set(self.connectedDisplays.map { $0.id })
+        for display in displays where onlineIDs.contains(display.id) {
           if let value = readings[display.id] {
             self.currentDisplayInputs[display.id] = value
             self.seenDisplayInputs[display.id, default: []].insert(value)
