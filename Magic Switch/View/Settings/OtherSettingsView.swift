@@ -153,14 +153,14 @@ struct OtherSettingsView: View {
 
             if displayMonitor.isInputSwitchingEnabled {
               Toggle(
-                "Send peripherals to the other Mac when switching away",
+                "Send peripherals when a monitor switches to your other Mac",
                 isOn: Binding(
                   get: { displayMonitor.sendOnInputSwitchAway },
                   set: { displayMonitor.setSendOnInputSwitchAway($0) }
                 )
               )
               .help(
-                "Also hand peripherals to your other Mac when the monitor switches away from this Mac's input — useful when the other Mac can't read DDC/CI."
+                "Also send peripherals to your other Mac when a monitor below switches to the input you choose for it. For when your other Mac can't read the monitor, for example with the App Store version."
               )
 
               if inputTriggerRows.isEmpty {
@@ -440,6 +440,9 @@ struct OtherSettingsView: View {
           .labelsHidden()
           .disabled(configured == nil && current == nil)
         }
+        if displayMonitor.sendOnInputSwitchAway, let configured {
+          otherMacInputRow(for: row, excluding: configured)
+        }
       } else {
         HStack {
           VStack(alignment: .leading, spacing: 2) {
@@ -464,6 +467,36 @@ struct OtherSettingsView: View {
           .help("Forget input trigger for \(row.name).")
           .accessibilityLabel("Forget input trigger for \(row.name)")
         }
+      }
+    }
+
+    @ViewBuilder
+    private func otherMacInputRow(for row: DisplayRow, excluding configured: Int) -> some View {
+      let other = displayMonitor.inputTriggers[row.id]?.otherInputValue
+      let choices = displayMonitor.seenDisplayInputs[row.id, default: []]
+        .union(other.map { [$0] } ?? [])
+        .subtracting([configured])
+        .sorted()
+      if choices.isEmpty {
+        Text(
+          "Switch \(row.name) to your other Mac and back, then choose its input here. If it isn't listed, this Mac can't read \(row.name) while it shows your other Mac."
+        )
+        .font(.caption)
+        .foregroundColor(.secondary)
+      } else {
+        Picker(
+          "Your other Mac's input",
+          selection: Binding(
+            get: { other },
+            set: { displayMonitor.setOtherMacInput(id: row.id, inputValue: $0) }
+          )
+        ) {
+          Text("Not set").tag(Int?.none)
+          ForEach(choices, id: \.self) { input in
+            Text(MonitorInputService.label(for: input)).tag(Int?.some(input))
+          }
+        }
+        .help("Peripherals go to your other Mac when \(row.name) switches to this input.")
       }
     }
   #endif

@@ -883,11 +883,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
     }
   }
 
-  /// A monitor's VCP `0x60` input switched away from this Mac's configured
-  /// port to another input (runs on main). Hands peripherals to the peer if
+  /// A monitor's VCP `0x60` input switched to the other Mac's input (runs on
+  /// main). Hands peripherals to the peer if they're all on this Mac,
   /// Bluetooth is idle and a trusted peer is available.
   private func handleTriggerDisplayInputDeselected(_ name: String, newInputValue: Int) -> Bool {
-    guard canTakeAllPeripherals, networkStore.switchBlocker() == nil else { return false }
+    guard canTakeAllPeripherals, networkStore.switchBlocker() == nil,
+      bluetoothStore.peripherals.allSatisfy({
+        bluetoothStore.connectionState(for: $0.id) == .connected
+      })
+    else { return false }
     let inputLabel = MonitorInputService.label(for: newInputValue)
     NotificationManager.showNotification(
       title: String(localized: "Monitor Input Switched"),

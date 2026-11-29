@@ -45,10 +45,12 @@ final class DisplayMonitor: ObservableObject {
   }
 
   /// Persisted per-display input-switch trigger: switch peripherals to this Mac
-  /// when the monitor's VCP `0x60` input transitions to `inputValue`.
+  /// when the monitor's VCP `0x60` input transitions to `inputValue`, and to
+  /// the other Mac when it transitions to `otherInputValue`.
   struct InputTrigger: Codable, Equatable {
     let name: String
     let inputValue: Int
+    var otherInputValue: Int? = nil
   }
 
   private enum Constants {
@@ -143,7 +145,11 @@ final class DisplayMonitor: ObservableObject {
   /// Updated when polling or when `refreshCurrentInputs()` runs.
   @Published private(set) var currentDisplayInputs: [String: Int] = [:]
 
-  /// When `true`, switching a configured display's input *away* from this Mac
+  /// Every VCP `0x60` value read from each display UUID since launch; Settings
+  /// offers them as the other Mac's input.
+  @Published private(set) var seenDisplayInputs: [String: Set<Int>] = [:]
+
+  /// When `true`, a configured display switching to its `otherInputValue`
   /// also triggers `onTriggerDisplayInputDeselected` to hand peripherals to the peer.
   @Published private(set) var sendOnInputSwitchAway: Bool = false {
     didSet {
@@ -167,7 +173,7 @@ final class DisplayMonitor: ObservableObject {
   var onTriggerDisplayInputSelected: ((_ name: String, _ inputValue: Int) -> Bool)?
 
   /// Called on the main run loop when a configured display's VCP `0x60` input
-  /// transitions away from this Mac's target input value to another valid input.
+  /// transitions to its `otherInputValue`.
   var onTriggerDisplayInputDeselected: ((_ name: String, _ newInputValue: Int) -> Bool)?
 
   /// Display UUIDs believed present. The trigger fires only for additions to
@@ -305,7 +311,7 @@ final class DisplayMonitor: ObservableObject {
   }
 
   /// Enable or disable sending peripherals to the peer when a configured
-  /// display switches away from this Mac's input. Main-thread only.
+  /// display switches to the other Mac's input. Main-thread only.
   func setSendOnInputSwitchAway(_ enabled: Bool) {
     sendOnInputSwitchAway = enabled
   }
@@ -316,7 +322,9 @@ final class DisplayMonitor: ObservableObject {
   /// to `inputValue`. Main-thread only.
   func setInputTrigger(id: String, name: String, inputValue: Int?) {
     if let inputValue {
-      inputTriggers[id] = InputTrigger(name: name, inputValue: inputValue)
+      let other = inputTriggers[id]?.otherInputValue
+      inputTriggers[id] = InputTrigger(
+        name: name, inputValue: inputValue, otherInputValue: other == inputValue ? nil : other)
       // Seed with the latest observed input so enabling the trigger doesn't
       // fire immediately while already on that input.
       if let current = currentDisplayInputs[id] {
@@ -327,6 +335,14 @@ final class DisplayMonitor: ObservableObject {
       lastObservedInputs.removeValue(forKey: id)
       unreadableStreaks.removeValue(forKey: id)
     }
+  }
+
+  /// Set (or with `nil`, clear) the input `id` is on while it shows the other
+  /// Mac. Main-thread only.
+  func setOtherMacInput(id: String, inputValue: Int?) {
+    guard let trigger = inputTriggers[id] else { return }
+    inputTriggers[id] = InputTrigger(
+      name: trigger.name, inputValue: trigger.inputValue, otherInputValue: inputValue)
   }
 
   /// Read VCP `0x60` once for all currently online external displays so the
@@ -347,6 +363,7 @@ final class DisplayMonitor: ObservableObject {
         for display in displays {
           if let value = readings[display.id] {
             self.currentDisplayInputs[display.id] = value
+            self.seenDisplayInputs[display.id, default: []].insert(value)
           } else {
             self.currentDisplayInputs.removeValue(forKey: display.id)
           }
@@ -497,9 +514,9 @@ final class DisplayMonitor: ObservableObject {
 
   private func pollInputs() {
     guard !isAsleep, !isPollingInputs else { return }
-    let targets = connectedDisplays.compactMap { display -> (ExternalDisplay, Int)? in
+    let targets = connectedDisplays.compactMap { display -> (ExternalDisplay, InputTrigger)? in
       guard let trigger = inputTriggers[display.id] else { return nil }
-      return (display, trigger.inputValue)
+      return (display, trigger)
     }
     guard !targets.isEmpty else {
       updateInputPollTimer()
@@ -508,10 +525,10 @@ final class DisplayMonitor: ObservableObject {
 
     isPollingInputs = true
     ddcQueue.async { [weak self] in
-      var results: [(ExternalDisplay, Int, Int?)] = []
-      for (display, targetValue) in targets {
+      var results: [(ExternalDisplay, InputTrigger, Int?)] = []
+      for (display, trigger) in targets {
         let current = MonitorInputService.readInputSource(for: display.displayID)
-        results.append((display, targetValue, current))
+        results.append((display, trigger, current))
       }
 
       DispatchQueue.main.async {
@@ -519,10 +536,12 @@ final class DisplayMonitor: ObservableObject {
         self.isPollingInputs = false
         guard !self.isAsleep else { return }
 
-        for (display, targetValue, current) in results {
+        for (display, trigger, current) in results {
+          let targetValue = trigger.inputValue
           let observed: Int
           if let current {
             self.currentDisplayInputs[display.id] = current
+            self.seenDisplayInputs[display.id, default: []].insert(current)
             self.unreadableStreaks.removeValue(forKey: display.id)
             observed = current
           } else {
@@ -541,10 +560,8 @@ final class DisplayMonitor: ObservableObject {
               "DisplayMonitor: \(display.name) input switched (\(previous) -> \(targetValue))"
             )
             _ = self.onTriggerDisplayInputSelected?(display.name, targetValue)
-          } else if self.sendOnInputSwitchAway,
-            previous == targetValue,
-            observed != targetValue,
-            observed != Constants.unreadableInputSentinel
+          } else if self.sendOnInputSwitchAway, let other = trigger.otherInputValue,
+            previous != other, observed == other
           {
             Log.app.notice(
               "DisplayMonitor: \(display.name) input switched away (\(previous) -> \(observed))"
@@ -619,7 +636,8 @@ final class DisplayMonitor: ObservableObject {
     {
       if let existing = updatedInputs[display.id] {
         updatedInputs[display.id] = InputTrigger(
-          name: display.name, inputValue: existing.inputValue)
+          name: display.name, inputValue: existing.inputValue,
+          otherInputValue: existing.otherInputValue)
       }
     }
     if updatedInputs != inputTriggers { inputTriggers = updatedInputs }
