@@ -213,10 +213,10 @@ final class DisplayMonitor: ObservableObject {
   private var inputPollTimer: DispatchSourceTimer?
 
   /// Last observed VCP `0x60` value (or `unreadableInputSentinel`) per display
-  /// UUID. Cleared on sleep so post-wake reads seed without firing spuriously.
+  /// UUID. Kept through sleep, so a switch made while asleep fires at wake.
   private var lastObservedInputs: [String: Int] = [:]
 
-  /// Failed reads in a row per display UUID; cleared with `lastObservedInputs`.
+  /// Failed reads in a row per display UUID.
   private var unreadableStreaks: [String: Int] = [:]
 
   /// Prevents overlapping DDC/CI polls on `ddcQueue`. Main-only.
@@ -474,7 +474,6 @@ final class DisplayMonitor: ObservableObject {
     isAsleep = true
     retryDocks = []
     presentAtSleep = presentUUIDs
-    lastObservedInputs.removeAll()
     unreadableStreaks.removeAll()
   }
 
@@ -556,7 +555,7 @@ final class DisplayMonitor: ObservableObject {
           let previous = self.lastObservedInputs[display.id]
           self.lastObservedInputs[display.id] = observed
 
-          // Seed on first read after launch/wake rather than firing spuriously.
+          // Seed on the first read rather than firing spuriously.
           guard let previous else { continue }
           if previous != targetValue && observed == targetValue {
             Log.app.notice(
