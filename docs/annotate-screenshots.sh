@@ -119,22 +119,25 @@ annotate macs-tab "#282828" 0 88 490 47 \
 # other-tab-monitor.png is a later capture of both display sections with
 # their footers (+8,-987 against the stitch). It replaces the stitch from the
 # gap above the display section to the gap above Updates, keeping the 67 px
-# a footer leaves above the next heading. The overlay
-# scrollbar is painted out, and the top-right corner, which showed the
-# desktop through it, is the top-left one mirrored.
+# a footer leaves above the next heading. other-tab-monitor-footer.png is a
+# later capture of the monitor section's footer (+10,-460 against
+# other-tab-monitor.png); it takes over from the gap above that footer. The
+# overlay scrollbar is painted out, and the top-right corner, which showed
+# the desktop through it, is the top-left one mirrored.
 if [ -f "$RAW/other-tab-top.png" ]; then
   magick \
     \( "$RAW/other-tab-top.png"      -crop 1184x858+0+0   +repage \) \
     \( "$RAW/other-tab-displays.png" -crop 1184x242+8+207 +repage \) \
-    \( "$RAW/other-tab-monitor.png"  -crop 1184x758+8+113 +repage \) \
+    \( "$RAW/other-tab-monitor.png"  -crop 1184x723+8+113 +repage \) \
+    \( "$RAW/other-tab-monitor-footer.png" -crop 1184x65+18+376 +repage \) \
     \( "$RAW/other-tab-displays.png" -crop 1184x22+8+618  +repage \) \
     \( "$RAW/other-tab-mid.png"      -crop 1184x143+4+721 +repage \) \
     \( "$RAW/other-tab-bottom.png"   -crop 1184x435+2+439 +repage \) \
-    -append -fill "#1E1E1E" -draw "rectangle 1160,94 1183,2457" \
+    -append -fill "#1E1E1E" -draw "rectangle 1160,94 1183,2487" \
     \( "$RAW/other-tab-top.png" -crop 24x24+0+0 +repage -flop \) -geometry +1160+0 -composite \
     "$RAW/other-tab.png"
 fi
-annotate other-tab "#1E1E1E" 752 88 2504 47 \
+annotate other-tab "#1E1E1E" 752 88 2534 47 \
 "1 1028 222 1056 222
 2 1028 297 1056 297
 3 1028 482 1056 482
@@ -148,8 +151,8 @@ annotate other-tab "#1E1E1E" 752 88 2504 47 \
 11 1028 1554 1056 1554
 12 278 1645 236 1645
 13 940 1733 970 1733
-14 1114 1938 1114 1980
-15 1028 2149 1056 2149" \
+14 1114 1968 1114 2010
+15 1028 2179 1056 2179" \
 "1|Open at Login — start Magic Switch when you log in
 2|Bluetooth fallback — connect when the network blocks the Macs
 3|Release peripherals to the other Mac when this Mac sleeps or shuts down
