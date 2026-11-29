@@ -1342,7 +1342,7 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
         return
       }
       let sentAt = Date()
-      let peerKeepsTrying = self.needsTypedCode(peripheral.id)
+      let typedCode = self.needsTypedCode(peripheral.id)
       networkStore.executeConnectOne(address: peripheral.id, on: device) { [weak self] result in
         guard let self = self else { return }
         switch result {
@@ -1381,7 +1381,7 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
           // We did release it locally, so we're disconnected regardless of
           // where it ended up; clear the "Sending…" row.
           self.setConnectionState(.disconnected, for: peripheral.id)
-          if !peerKeepsTrying {
+          if err.peerReplied || !typedCode {
             DispatchQueue.main.async {
               self.reclaimUnheld(
                 [peripheral], from: device, sentAt: sentAt, peerReplied: err.peerReplied)
@@ -1454,12 +1454,12 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
   }
 
   /// Bring back what `peer` doesn't hold after a full-set send that reached
-  /// it but didn't complete, except keyboards that need a typed code; see
-  /// `reclaimUnheld`.
+  /// it but didn't complete; see `reclaimUnheld`. Without its reply, keyboards
+  /// that need a typed code are left to its retries.
   func rollBackFullSetRelease(from peer: NetworkDevice, sentAt: Date, peerReplied: Bool) {
     finishFullSetRelease()
     reclaimUnheld(
-      peripherals.filter { !needsTypedCode($0.id) }, from: peer, sentAt: sentAt,
+      peripherals.filter { peerReplied || !needsTypedCode($0.id) }, from: peer, sentAt: sentAt,
       peerReplied: peerReplied)
   }
 
