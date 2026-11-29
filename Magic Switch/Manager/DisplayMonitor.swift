@@ -518,10 +518,7 @@ final class DisplayMonitor: ObservableObject {
 
   private func pollInputs() {
     guard !isAsleep, !isPollingInputs else { return }
-    let targets = connectedDisplays.compactMap { display -> (ExternalDisplay, InputTrigger)? in
-      guard let trigger = inputTriggers[display.id] else { return nil }
-      return (display, trigger)
-    }
+    let targets = connectedDisplays.filter { inputTriggers[$0.id] != nil }
     guard !targets.isEmpty else {
       updateInputPollTimer()
       return
@@ -529,18 +526,20 @@ final class DisplayMonitor: ObservableObject {
 
     isPollingInputs = true
     ddcQueue.async { [weak self] in
-      var results: [(ExternalDisplay, InputTrigger, Int?)] = []
-      for (display, trigger) in targets {
-        let current = MonitorInputService.readInputSource(for: display.displayID)
-        results.append((display, trigger, current))
+      var results: [(ExternalDisplay, Int?)] = []
+      for display in targets {
+        results.append((display, MonitorInputService.readInputSource(for: display.displayID)))
       }
 
       DispatchQueue.main.async {
         guard let self else { return }
         self.isPollingInputs = false
-        guard !self.isAsleep else { return }
+        guard !self.isAsleep, self.isInputSwitchingEnabled else { return }
+        let onlineIDs = Set(self.connectedDisplays.map { $0.id })
 
-        for (display, trigger, current) in results {
+        for (display, current) in results {
+          guard onlineIDs.contains(display.id), let trigger = self.inputTriggers[display.id]
+          else { continue }
           let targetValue = trigger.inputValue
           let observed: Int
           if let current {
