@@ -1632,6 +1632,16 @@
         }
       }
     },
+    "Input %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrada %lld"
+          }
+        }
+      }
+    },
     "Invalid Switch Command" : {
       "localizations" : {
         "es" : {

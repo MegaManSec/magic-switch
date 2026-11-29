@@ -23,7 +23,7 @@ enum MonitorInputService {
     case 15, 16: return "DisplayPort \(input - 14)"
     case 17, 18: return "HDMI \(input - 16)"
     case 27: return "USB-C"
-    default: return "Input \(input)"
+    default: return String(localized: "Input \(input)")
     }
   }
 
