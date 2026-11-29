@@ -738,7 +738,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
     direction: SwitchDirection
   ) {
     switch status {
-    case .allConnected:
+    case .allConnected,
+      .partial where direction == .send:
       // `checkHealth` already received an authenticated PING reply, so the
       // handoff can release locally without a second preflight connection.
       beginTransfer(.sending)
