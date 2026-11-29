@@ -176,6 +176,7 @@ struct OtherSettingsView: View {
           } header: {
             HStack {
               Text("Monitor Input Switching")
+                .help("For two Macs on one monitor: your peripherals follow its input.")
               Spacer()
               if displayMonitor.isInputSwitchingEnabled {
                 Button(action: { displayMonitor.refreshCurrentInputs() }) {
@@ -423,6 +424,9 @@ struct OtherSettingsView: View {
               displayMonitor.setInputTrigger(id: row.id, name: row.name, inputValue: current)
             }
             .buttonStyle(.bordered)
+            .help(
+              "Trigger on \(MonitorInputService.label(for: current)) instead of \(MonitorInputService.label(for: configured))."
+            )
           }
           Toggle(
             row.name,
@@ -441,6 +445,19 @@ struct OtherSettingsView: View {
           )
           .labelsHidden()
           .disabled(configured == nil && current == nil)
+          .help(
+            configured.map {
+              String(
+                localized:
+                  "Switch your peripherals to this Mac whenever \(row.name) switches to \(MonitorInputService.label(for: $0))."
+              )
+            }
+              ?? String(
+                localized:
+                  "Turn on while \(row.name) shows this Mac. Switching it back to this Mac then takes your peripherals."
+              )
+          )
+          .accessibilityLabel("Take peripherals when \(row.name) switches to this Mac")
         }
         if displayMonitor.sendOnInputSwitchAway, let configured {
           otherMacInputRow(for: row, excluding: configured)

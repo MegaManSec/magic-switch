@@ -1512,6 +1512,16 @@
         }
       }
     },
+    "For two Macs on one monitor: your peripherals follow its input." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para dos Macs en un monitor: tus periféricos siguen su entrada."
+          }
+        }
+      }
+    },
     "Forget %@" : {
       "localizations" : {
         "es" : {
@@ -3258,6 +3268,23 @@
         }
       }
     },
+    "Switch your peripherals to this Mac whenever %@ switches to %@." : {
+      "comment" : "%1$@ is a monitor's name, %2$@ one of its inputs, e.g. HDMI 2",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Switch your peripherals to this Mac whenever %1$@ switches to %2$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pasa tus periféricos a este Mac cada vez que %1$@ cambie a %2$@."
+          }
+        }
+      }
+    },
     "Sync peripheral list to %@" : {
       "localizations" : {
         "es" : {
@@ -3417,6 +3444,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Traer periféricos a este Mac"
+          }
+        }
+      }
+    },
+    "Take peripherals when %@ switches to this Mac" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traer periféricos cuando %@ cambie a este Mac"
           }
         }
       }
@@ -3651,6 +3688,23 @@
         }
       }
     },
+    "Trigger on %@ instead of %@." : {
+      "comment" : "%1$@ is the monitor's current input, %2$@ the one set for this Mac, e.g. HDMI 2",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Trigger on %1$@ instead of %2$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activar con %1$@ en lugar de %2$@."
+          }
+        }
+      }
+    },
     "Triggers on %@" : {
       "localizations" : {
         "es" : {
@@ -3714,6 +3768,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reintentar"
+          }
+        }
+      }
+    },
+    "Turn on while %@ shows this Mac. Switching it back to this Mac then takes your peripherals." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actívalo mientras %@ muestra este Mac. Después, al volver a este Mac, tus periféricos pasarán aquí."
           }
         }
       }
