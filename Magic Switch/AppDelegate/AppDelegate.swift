@@ -754,11 +754,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
       performHandoffToPeer(device: device)
     case .partial where direction == .send:
       // The full-set rollback would also reconnect the peripherals the peer holds.
-      onSwitch()
-      for peripheral in bluetoothStore.peripherals
-      where bluetoothStore.connectionState(for: peripheral.id) == .connected {
-        bluetoothStore.sendPeripheralToPeer(peripheral)
+      let here = bluetoothStore.peripherals.filter {
+        bluetoothStore.connectionState(for: $0.id) == .connected
       }
+      guard !here.isEmpty else { return }
+      onSwitch()
+      for peripheral in here { bluetoothStore.sendPeripheralToPeer(peripheral) }
     case .allDisconnected:
       // An explicit `send` is idempotent: nothing on this Mac means nothing
       // to do — a repeated hotkey must not turn into a take.
