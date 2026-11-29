@@ -340,6 +340,28 @@ final class DisplayMonitor: ObservableObject {
     }
   }
 
+  /// Make the input `id` is on now its trigger input: the last reading right
+  /// away, corrected by a fresh read. Main-thread only.
+  func setInputTriggerToCurrentInput(id: String, name: String) {
+    let shown = currentDisplayInputs[id]
+    if let shown { setInputTrigger(id: id, name: name, inputValue: shown) }
+    guard MonitorInputService.isSupported,
+      let display = connectedDisplays.first(where: { $0.id == id })
+    else { return }
+    ddcQueue.async { [weak self] in
+      let value = MonitorInputService.readInputSource(for: display.displayID)
+      DispatchQueue.main.async {
+        guard let self, let value, self.connectedDisplays.contains(display),
+          let trigger = self.inputTriggers[id], trigger.inputValue == shown,
+          value != trigger.otherInputValue
+        else { return }
+        self.currentDisplayInputs[id] = value
+        self.seenDisplayInputs[id, default: []].insert(value)
+        self.setInputTrigger(id: id, name: name, inputValue: value)
+      }
+    }
+  }
+
   /// Set (or with `nil`, clear) the input `id` is on while it shows the other
   /// Mac. Main-thread only.
   func setOtherMacInput(id: String, inputValue: Int?) {
@@ -363,7 +385,7 @@ final class DisplayMonitor: ObservableObject {
       }
       DispatchQueue.main.async {
         guard let self else { return }
-        for display in displays {
+        for display in displays where self.connectedDisplays.contains(display) {
           if let value = readings[display.id] {
             self.currentDisplayInputs[display.id] = value
             self.seenDisplayInputs[display.id, default: []].insert(value)

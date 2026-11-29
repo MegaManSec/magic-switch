@@ -433,7 +433,7 @@ struct OtherSettingsView: View {
             current != displayMonitor.inputTriggers[row.id]?.otherInputValue
           {
             Button("Use \(MonitorInputService.label(for: current))") {
-              displayMonitor.setInputTrigger(id: row.id, name: row.name, inputValue: current)
+              displayMonitor.setInputTriggerToCurrentInput(id: row.id, name: row.name)
             }
             .buttonStyle(.bordered)
             .help(
@@ -446,9 +446,7 @@ struct OtherSettingsView: View {
               get: { configured != nil },
               set: { enabled in
                 if enabled {
-                  if let current {
-                    displayMonitor.setInputTrigger(id: row.id, name: row.name, inputValue: current)
-                  }
+                  displayMonitor.setInputTriggerToCurrentInput(id: row.id, name: row.name)
                 } else {
                   displayMonitor.setInputTrigger(id: row.id, name: row.name, inputValue: nil)
                 }
