@@ -426,6 +426,9 @@ final class DisplayMonitor: ObservableObject {
     presentUUIDs = onlineIDs
     if connectedDisplays != online {
       connectedDisplays = online
+      lastObservedInputs = lastObservedInputs.filter { onlineIDs.contains($0.key) }
+      unreadableStreaks = unreadableStreaks.filter { onlineIDs.contains($0.key) }
+      currentDisplayInputs = currentDisplayInputs.filter { onlineIDs.contains($0.key) }
       updateInputPollTimer()
     }
     refreshTriggerNames(from: online)
