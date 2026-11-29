@@ -141,7 +141,7 @@ struct OtherSettingsView: View {
         if MonitorInputService.isSupported {
           Section {
             Toggle(
-              "Take peripherals when a monitor switches to this Mac",
+              "Use a monitor cabled to both Macs",
               isOn: Binding(
                 get: { displayMonitor.isInputSwitchingEnabled },
                 set: { displayMonitor.setInputSwitchingEnabled($0) }

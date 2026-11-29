@@ -162,7 +162,7 @@ annotate other-tab "#1E1E1E" 752 88 2534 47 \
 7|A marked display — plugging this Mac into it switches peripherals here
 8|Also switch when this Mac wakes with that display connected
 9|Read each monitor's input again
-10|Take peripherals when a monitor cabled to both Macs switches here
+10|One monitor cabled to both Macs — take peripherals when it switches here
 11|Send them when it switches to your other Mac
 12|A monitor, with the input that shows this Mac
 13|The input that shows your other Mac
