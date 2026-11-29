@@ -166,6 +166,7 @@ Older keyboards, such as Apple's Wireless Keyboard that runs on AA batteries, us
 </p>
 
 - If a switch doesn't finish, click the keyboard in the menu on the Mac you want it on. That Mac shows the window again when the keyboard asks for the code.
+- If your other Mac can't take the keyboard, for example because it isn't in that Mac's list, the Mac you sent it from takes it back and shows the window.
 - In a switch with other peripherals, the others connect first.
 - When a Mac sleeps, it keeps such a keyboard paired unless your other Mac can take it right then, so closing a lid doesn't leave you typing the code on wake.
 - If no window ever appears and the keyboard won't connect, set its type to **Keyboard** in the Peripherals tab.
