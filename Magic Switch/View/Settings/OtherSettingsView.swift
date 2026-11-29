@@ -183,7 +183,7 @@ struct OtherSettingsView: View {
                   Image(systemName: "arrow.clockwise")
                 }
                 .buttonStyle(.borderless)
-                .help("Re-read the active input source (VCP 0x60) from connected displays.")
+                .help("Re-read the input each connected monitor is on.")
                 .accessibilityLabel("Refresh monitor inputs")
               }
             }
@@ -407,7 +407,7 @@ struct OtherSettingsView: View {
                   .foregroundColor(.secondary)
               }
             } else if let current {
-              Text("Current: \(MonitorInputService.label(for: current)) (\(current))")
+              Text("Current: \(MonitorInputService.label(for: current))")
                 .font(.caption)
                 .foregroundColor(.secondary)
             } else {

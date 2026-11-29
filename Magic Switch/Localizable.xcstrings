@@ -1325,19 +1325,12 @@
         }
       }
     },
-    "Current: %@ (%lld)" : {
-      "comment" : "%1$@ is a monitor input such as HDMI 2, %2$lld its raw VCP 0x60 value",
+    "Current: %@" : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Current: %1$@ (%2$lld)"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Actual: %1$@ (%2$lld)"
+            "value" : "Actual: %@"
           }
         }
       }
@@ -2633,12 +2626,12 @@
         }
       }
     },
-    "Re-read the active input source (VCP 0x60) from connected displays." : {
+    "Re-read the input each connected monitor is on." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vuelve a leer la entrada activa (VCP 0x60) de las pantallas conectadas."
+            "value" : "Vuelve a leer la entrada de cada monitor conectado."
           }
         }
       }
