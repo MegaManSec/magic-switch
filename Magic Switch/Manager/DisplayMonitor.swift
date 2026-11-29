@@ -169,11 +169,13 @@ final class DisplayMonitor: ObservableObject {
   var onTriggerDisplaysConnected: ((_ names: [String], _ onWake: Bool) -> Bool)?
 
   /// Called on the main run loop when a configured display's VCP `0x60` input
-  /// transitions to this Mac's target input value.
+  /// transitions to this Mac's target input value. Returns `false` when the
+  /// take can't start; the next poll retries it while the input stays.
   var onTriggerDisplayInputSelected: ((_ name: String, _ inputValue: Int) -> Bool)?
 
   /// Called on the main run loop when a configured display's VCP `0x60` input
-  /// transitions to its `otherInputValue`.
+  /// transitions to its `otherInputValue`. Returns `false` when the send can't
+  /// start; the next poll retries it while the input stays.
   var onTriggerDisplayInputDeselected: ((_ name: String, _ newInputValue: Int) -> Bool)?
 
   /// Display UUIDs believed present. The trigger fires only for additions to
@@ -555,24 +557,30 @@ final class DisplayMonitor: ObservableObject {
             self.currentDisplayInputs.removeValue(forKey: display.id)
             observed = Constants.unreadableInputSentinel
           }
-          let previous = self.lastObservedInputs[display.id]
-          self.lastObservedInputs[display.id] = observed
-
           // Seed on the first read rather than firing spuriously.
-          guard let previous else { continue }
+          guard let previous = self.lastObservedInputs[display.id] else {
+            self.lastObservedInputs[display.id] = observed
+            continue
+          }
+          var handled = true
           if previous != targetValue && observed == targetValue {
-            Log.app.notice(
-              "DisplayMonitor: \(display.name) input switched (\(previous) -> \(targetValue))"
-            )
-            _ = self.onTriggerDisplayInputSelected?(display.name, targetValue)
+            handled = self.onTriggerDisplayInputSelected?(display.name, targetValue) != false
+            if handled {
+              Log.app.notice(
+                "DisplayMonitor: \(display.name) input switched (\(previous) -> \(targetValue))"
+              )
+            }
           } else if self.sendOnInputSwitchAway, let other = trigger.otherInputValue,
             previous != other, observed == other
           {
-            Log.app.notice(
-              "DisplayMonitor: \(display.name) input switched away (\(previous) -> \(observed))"
-            )
-            _ = self.onTriggerDisplayInputDeselected?(display.name, observed)
+            handled = self.onTriggerDisplayInputDeselected?(display.name, observed) != false
+            if handled {
+              Log.app.notice(
+                "DisplayMonitor: \(display.name) input switched away (\(previous) -> \(observed))"
+              )
+            }
           }
+          if handled { self.lastObservedInputs[display.id] = observed }
         }
       }
     }

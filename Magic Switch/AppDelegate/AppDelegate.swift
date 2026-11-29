@@ -901,14 +901,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
   }
 
   /// A monitor's VCP `0x60` input switched to the other Mac's input (runs on
-  /// main). Hands peripherals to the peer if any are on this Mac and
-  /// Bluetooth is idle; `performFullSetCommand` reports the other refusals.
+  /// main). Hands peripherals to the peer if any are on this Mac. Returns
+  /// `false` while Bluetooth is busy or the peer is unreachable;
+  /// `performFullSetCommand` reports the other refusals.
   private func handleTriggerDisplayInputDeselected(_ name: String, newInputValue: Int) -> Bool {
-    guard canTakeAllPeripherals,
+    guard canTakeAllPeripherals else { return false }
+    guard
       bluetoothStore.peripherals.contains(where: {
         bluetoothStore.connectionState(for: $0.id) == .connected
       })
-    else { return false }
+    else { return true }
+    if case .unreachable? = networkStore.switchBlocker() { return false }
     let inputLabel = MonitorInputService.label(for: newInputValue)
     performFullSetCommand(.send) {
       NotificationManager.showNotification(
