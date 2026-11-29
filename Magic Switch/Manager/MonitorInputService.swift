@@ -4,11 +4,6 @@ import IOKit
 
 /// Reads the active input source (VESA MCCS VCP `0x60`) from external monitors
 /// via DDC/CI over `IOAVService` (Apple Silicon).
-///
-/// Only compiled in non-App-Store builds (`!APP_STORE`) because
-/// `IOAVServiceCreateWithService` / `IOAVServiceReadI2C` are private IOKit
-/// symbols, and opening `DCPAVServiceProxyUserClient` from the sandbox needs a
-/// temporary exception the App Store doesn't allow.
 enum MonitorInputService {
   /// Whether DDC/CI input reading is available in this build and on this host.
   static var isSupported: Bool {
