@@ -77,6 +77,8 @@ final class DisplayMonitor: ObservableObject {
     /// Sentinel in `lastObservedInputs` when a display is online but failed DDC/CI
     /// read (e.g. monitor stops answering DDC on an inactive port).
     static let unreadableInputSentinel = -1
+    /// Failed reads in a row before a display counts as unreadable.
+    static let unreadableReadsBeforeSentinel = 3
   }
 
   /// `@AppStorage` key for the trigger-display map (display UUID →
@@ -123,6 +125,7 @@ final class DisplayMonitor: ObservableObject {
         refreshCurrentInputs()
       } else {
         lastObservedInputs.removeAll()
+        unreadableStreaks.removeAll()
       }
     }
   }
@@ -206,6 +209,9 @@ final class DisplayMonitor: ObservableObject {
   /// Last observed VCP `0x60` value (or `unreadableInputSentinel`) per display
   /// UUID. Cleared on sleep so post-wake reads seed without firing spuriously.
   private var lastObservedInputs: [String: Int] = [:]
+
+  /// Failed reads in a row per display UUID; cleared with `lastObservedInputs`.
+  private var unreadableStreaks: [String: Int] = [:]
 
   /// Prevents overlapping DDC/CI polls on `ddcQueue`. Main-only.
   private var isPollingInputs = false
@@ -319,6 +325,7 @@ final class DisplayMonitor: ObservableObject {
     } else {
       inputTriggers.removeValue(forKey: id)
       lastObservedInputs.removeValue(forKey: id)
+      unreadableStreaks.removeValue(forKey: id)
     }
   }
 
@@ -448,6 +455,7 @@ final class DisplayMonitor: ObservableObject {
     retryDocks = []
     presentAtSleep = presentUUIDs
     lastObservedInputs.removeAll()
+    unreadableStreaks.removeAll()
   }
 
   /// Open the settle window and force a reconcile: if the display picture
@@ -512,10 +520,17 @@ final class DisplayMonitor: ObservableObject {
         guard !self.isAsleep else { return }
 
         for (display, targetValue, current) in results {
+          let observed: Int
           if let current {
             self.currentDisplayInputs[display.id] = current
+            self.unreadableStreaks.removeValue(forKey: display.id)
+            observed = current
+          } else {
+            let streak = (self.unreadableStreaks[display.id] ?? 0) + 1
+            self.unreadableStreaks[display.id] = streak
+            guard streak >= Constants.unreadableReadsBeforeSentinel else { continue }
+            observed = Constants.unreadableInputSentinel
           }
-          let observed = current ?? Constants.unreadableInputSentinel
           let previous = self.lastObservedInputs[display.id]
           self.lastObservedInputs[display.id] = observed
 
