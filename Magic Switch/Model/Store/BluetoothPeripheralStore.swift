@@ -1524,12 +1524,6 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
       refreshStaleBondOnFailedOpen: true,
       completion: completion
     )
-    let id = peripheral.id
-    let armIfTyped = { [weak self] in
-      guard let self = self, self.needsTypedCode(id) else { return }
-      self.armReconnectForTakeover(id)
-    }
-    if Thread.isMainThread { armIfTyped() } else { DispatchQueue.main.async(execute: armIfTyped) }
   }
 
   /// Connects `peripherals`; `completion` reports whether every one ended
