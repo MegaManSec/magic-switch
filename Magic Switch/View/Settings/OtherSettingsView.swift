@@ -136,12 +136,18 @@ struct OtherSettingsView: View {
           .help("Re-scan the displays connected to this Mac.")
           .accessibilityLabel("Refresh connected displays")
         }
+      } footer: {
+        Text(
+          "Plugging this Mac into a marked display brings your peripherals here, like docking a laptop at a desk."
+        )
+        .font(.callout)
+        .foregroundColor(.secondary)
       }
       #if !APP_STORE
         if MonitorInputService.isSupported {
           Section {
             Toggle(
-              "Take peripherals when monitor input switches",
+              "Take peripherals when a monitor switches to this Mac",
               isOn: Binding(
                 get: { displayMonitor.isInputSwitchingEnabled },
                 set: { displayMonitor.setInputSwitchingEnabled($0) }
@@ -175,8 +181,8 @@ struct OtherSettingsView: View {
             }
           } header: {
             HStack {
-              Text("Monitor Input Switching")
-                .help("For two Macs on one monitor: your peripherals follow its input.")
+              Text("Take Peripherals When a Monitor Switches Input")
+                .help("Works with monitors that report their input over DDC/CI.")
               Spacer()
               if displayMonitor.isInputSwitchingEnabled {
                 Button(action: { displayMonitor.refreshCurrentInputs() }) {
@@ -187,6 +193,12 @@ struct OtherSettingsView: View {
                 .accessibilityLabel("Refresh monitor inputs")
               }
             }
+          } footer: {
+            Text(
+              "For one monitor cabled to both Macs: switching its input to this Mac brings your peripherals here. No cable moves, so the section above never sees it."
+            )
+            .font(.callout)
+            .foregroundColor(.secondary)
           }
         }
       #endif

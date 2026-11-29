@@ -1505,12 +1505,12 @@
         }
       }
     },
-    "For two Macs on one monitor: your peripherals follow its input." : {
+    "For one monitor cabled to both Macs: switching its input to this Mac brings your peripherals here. No cable moves, so the section above never sees it." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Para dos Macs en un monitor: tus periféricos siguen su entrada."
+            "value" : "Para un monitor conectado por cable a ambos Macs: al cambiar su entrada a este Mac, tus periféricos pasan aquí. Ningún cable se mueve, así que la sección de arriba no lo detecta."
           }
         }
       }
@@ -2022,16 +2022,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La entrada del monitor cambió"
-          }
-        }
-      }
-    },
-    "Monitor Input Switching" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cambio de entrada del monitor"
           }
         }
       }
@@ -2582,6 +2572,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enviando ping a %@…"
+          }
+        }
+      }
+    },
+    "Plugging this Mac into a marked display brings your peripherals here, like docking a laptop at a desk." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectar este Mac a una pantalla marcada trae aquí tus periféricos, como al conectar un portátil en tu escritorio."
           }
         }
       }
@@ -3421,6 +3421,16 @@
         }
       }
     },
+    "Take Peripherals When a Monitor Switches Input" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traer periféricos cuando un monitor cambie de entrada"
+          }
+        }
+      }
+    },
     "Take peripherals on wake with %@" : {
       "localizations" : {
         "es" : {
@@ -3451,12 +3461,12 @@
         }
       }
     },
-    "Take peripherals when monitor input switches" : {
+    "Take peripherals when a monitor switches to this Mac" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Traer periféricos cuando cambie la entrada del monitor"
+            "value" : "Traer periféricos cuando un monitor cambie a este Mac"
           }
         }
       }
@@ -3980,6 +3990,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Conexión detectada al salir del reposo (%@): pasando tus periféricos a este Mac."
+          }
+        }
+      }
+    },
+    "Works with monitors that report their input over DDC/CI." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Funciona con monitores que informan de su entrada por DDC/CI."
           }
         }
       }
