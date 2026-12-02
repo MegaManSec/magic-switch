@@ -41,6 +41,16 @@ final class DisplayMonitor: ObservableObject {
   struct ExternalDisplay: Identifiable, Equatable {
     let id: String
     let name: String
+    let displayID: CGDirectDisplayID
+  }
+
+  /// Persisted per-display input-switch trigger: switch peripherals to this Mac
+  /// when the monitor's VCP `0x60` input transitions to `inputValue`, and to
+  /// the other Mac when it transitions to `otherInputValue`.
+  struct InputTrigger: Codable, Equatable {
+    let name: String
+    let inputValue: Int
+    var otherInputValue: Int? = nil
   }
 
   private enum Constants {
@@ -57,12 +67,22 @@ final class DisplayMonitor: ObservableObject {
     /// Generous on purpose: it never delays a genuine trigger (a display
     /// absent at sleep is exempt); it only shields re-appearances.
     static let wakeSettleWindow: TimeInterval = 30
-    /// How long after wake a wake-display take waits, so peripherals still
-    /// bonded to this Mac can reconnect on their own first. Matches the
-    /// store's `wakeReclaimDelay`.
+    /// How long after wake a wake-display take, and the first monitor input
+    /// poll, waits, so peripherals still bonded to this Mac can reconnect on
+    /// their own first. Matches the store's `wakeReclaimDelay`.
     static let wakeTakeDelay: TimeInterval = 5
     /// Upper bound for `CGGetOnlineDisplayList`.
     static let maxDisplays: UInt32 = 16
+    /// How often to poll VCP `0x60` when at least one online display has an
+    /// input-switch trigger configured.
+    static let inputPollInterval: TimeInterval = 1.5
+    /// Sentinel in `lastObservedInputs` when a display is online but failed DDC/CI
+    /// read (e.g. monitor stops answering DDC on an inactive port).
+    static let unreadableInputSentinel = -1
+    /// Failed reads in a row before a display counts as unreadable.
+    static let unreadableReadsBeforeSentinel = 3
+    /// How long a refused input switch is retried before it's dropped.
+    static let inputSwitchRetryWindow: TimeInterval = 120
   }
 
   /// `@AppStorage` key for the trigger-display map (display UUID →
@@ -72,6 +92,9 @@ final class DisplayMonitor: ObservableObject {
 
   private static let wakeTriggerDisplaysDefaultsKey = "displayTriggerWakeDisplays"
   private static let legacyTakeOnWakeDefaultsKey = "displayTriggerTakeOnWake"
+  private static let inputTriggersDefaultsKey = "displayInputTriggers"
+  private static let inputSwitchingEnabledDefaultsKey = "displayInputSwitchingEnabled"
+  private static let sendOnInputSwitchAwayDefaultsKey = "displaySendOnInputSwitchAway"
 
   // MARK: - Properties
 
@@ -95,6 +118,49 @@ final class DisplayMonitor: ObservableObject {
     }
   }
 
+  /// Global toggle for automatic switching when a monitor's VCP `0x60` input
+  /// changes. Persisted.
+  @Published private(set) var isInputSwitchingEnabled: Bool = false {
+    didSet {
+      UserDefaults.standard.set(
+        isInputSwitchingEnabled, forKey: Self.inputSwitchingEnabledDefaultsKey)
+      updateInputPollTimer()
+      if isInputSwitchingEnabled {
+        refreshCurrentInputs()
+      } else {
+        lastObservedInputs.removeAll()
+        unreadableStreaks.removeAll()
+        refusedInputSwitches.removeAll()
+      }
+    }
+  }
+
+  /// Displays configured to take peripherals when their VCP `0x60` input
+  /// switches to `inputValue`. Keyed by display UUID. Persisted.
+  @Published private(set) var inputTriggers: [String: InputTrigger] = [:] {
+    didSet {
+      saveInputTriggers()
+      updateInputPollTimer()
+    }
+  }
+
+  /// Latest VCP `0x60` input value observed per online external display UUID.
+  /// Updated when polling or when `refreshCurrentInputs()` runs.
+  @Published private(set) var currentDisplayInputs: [String: Int] = [:]
+
+  /// Every VCP `0x60` value read from each display UUID since launch; Settings
+  /// offers them as the other Mac's input.
+  @Published private(set) var seenDisplayInputs: [String: Set<Int>] = [:]
+
+  /// When `true`, a configured display switching to its `otherInputValue`
+  /// also triggers `onTriggerDisplayInputDeselected` to hand peripherals to the peer.
+  @Published private(set) var sendOnInputSwitchAway: Bool = false {
+    didSet {
+      UserDefaults.standard.set(
+        sendOnInputSwitchAway, forKey: Self.sendOnInputSwitchAwayDefaultsKey)
+    }
+  }
+
   @AppStorage(DisplayMonitor.triggerDisplaysDefaultsKey)
   private var triggerDisplaysData: Data = Data()
 
@@ -104,6 +170,18 @@ final class DisplayMonitor: ObservableObject {
   /// `false` when the take can't start; within the wake settle window it's
   /// retried until the window closes.
   var onTriggerDisplaysConnected: ((_ names: [String], _ onWake: Bool) -> Bool)?
+
+  /// Called on the main run loop when a configured display's VCP `0x60` input
+  /// transitions to this Mac's target input value. Returns `false` when the
+  /// take can't start; polls retry it for `Constants.inputSwitchRetryWindow`
+  /// while the input stays.
+  var onTriggerDisplayInputSelected: ((_ name: String, _ inputValue: Int) -> Bool)?
+
+  /// Called on the main run loop when a configured display's VCP `0x60` input
+  /// transitions to its `otherInputValue`. Returns `false` when the send can't
+  /// start; polls retry it for `Constants.inputSwitchRetryWindow` while the
+  /// input stays.
+  var onTriggerDisplayInputDeselected: ((_ name: String, _ newInputValue: Int) -> Bool)?
 
   /// Display UUIDs believed present. The trigger fires only for additions to
   /// this set. Deliberately *not* rebuilt from scratch on wake — see the
@@ -129,11 +207,37 @@ final class DisplayMonitor: ObservableObject {
   /// Main-only.
   private var wakeTakePending = false
 
-  /// Earliest a wake-display take may start. Main-only.
+  /// Earliest a wake-display take or a monitor input poll may start.
+  /// Main-only.
   private var wakeTakeNotBefore: Date = .distantPast
 
   /// Debounce timer for `reconcile()`; see `Constants.reconcileDebounce`.
   private var reconcileTimer: DispatchSourceTimer?
+
+  /// Background queue for DDC/CI I2C reads (each read sleeps ~40 ms).
+  private let ddcQueue = DispatchQueue(label: "com.megamansec.magic-switch.ddc", qos: .utility)
+
+  /// Periodic timer for VCP `0x60` input polling.
+  private var inputPollTimer: DispatchSourceTimer?
+
+  /// Last VCP `0x60` value (or `unreadableInputSentinel`) acted on per display
+  /// UUID; a refused switch keeps the value before it. Kept through sleep, so
+  /// a switch made while asleep fires at wake.
+  private var lastObservedInputs: [String: Int] = [:]
+
+  /// The input a display's refused switch is to, and when it was first
+  /// refused. Main-only.
+  private var refusedInputSwitches: [String: (input: Int, since: Date)] = [:]
+
+  /// Failed reads in a row per display UUID.
+  private var unreadableStreaks: [String: Int] = [:]
+
+  /// `otherInputValue` of triggers turned off since launch, restored when
+  /// turned back on.
+  private var disabledOtherInputs: [String: Int] = [:]
+
+  /// Prevents overlapping DDC/CI polls on `ddcQueue`. Main-only.
+  private var isPollingInputs = false
 
   private var started = false
   private var workspaceObservers: [NSObjectProtocol] = []
@@ -143,6 +247,7 @@ final class DisplayMonitor: ObservableObject {
   private init() {
     loadTriggerDisplays()
     loadWakeTriggerDisplays()
+    loadInputTriggers()
   }
 
   /// Begin monitoring. Populates the Settings rows right away, schedules a
@@ -157,6 +262,8 @@ final class DisplayMonitor: ObservableObject {
     connectedDisplays = online
     refreshTriggerNames(from: online)
     scheduleReconcile()
+    updateInputPollTimer()
+    refreshCurrentInputs()
 
     let refCon = Unmanaged.passUnretained(self).toOpaque()
     let error = CGDisplayRegisterReconfigurationCallback(Self.reconfigurationCallback, refCon)
@@ -214,6 +321,100 @@ final class DisplayMonitor: ObservableObject {
     }
   }
 
+  /// Enable or disable automatic switching on monitor input changes.
+  /// Main-thread only.
+  func setInputSwitchingEnabled(_ enabled: Bool) {
+    isInputSwitchingEnabled = enabled
+  }
+
+  /// Enable or disable sending peripherals to the peer when a configured
+  /// display switches to the other Mac's input. Main-thread only.
+  func setSendOnInputSwitchAway(_ enabled: Bool) {
+    sendOnInputSwitchAway = enabled
+  }
+
+  /// Configure (or with `nil`, remove) an input-switch trigger for `id`.
+  /// When set, `DisplayMonitor` polls VCP `0x60` while the display is online
+  /// and fires `onTriggerDisplayInputSelected` whenever the input transitions
+  /// to `inputValue`. Main-thread only.
+  func setInputTrigger(id: String, name: String, inputValue: Int?) {
+    refusedInputSwitches.removeValue(forKey: id)
+    if let inputValue {
+      var other = inputTriggers[id]?.otherInputValue ?? disabledOtherInputs[id]
+      if other == inputValue { other = nil } else { disabledOtherInputs.removeValue(forKey: id) }
+      inputTriggers[id] = InputTrigger(name: name, inputValue: inputValue, otherInputValue: other)
+      // Seed with the latest observed input so enabling the trigger doesn't
+      // fire immediately while already on that input.
+      if let current = currentDisplayInputs[id] {
+        lastObservedInputs[id] = current
+      }
+    } else {
+      disabledOtherInputs[id] = inputTriggers[id]?.otherInputValue
+      inputTriggers.removeValue(forKey: id)
+      lastObservedInputs.removeValue(forKey: id)
+      unreadableStreaks.removeValue(forKey: id)
+    }
+  }
+
+  /// Make the input `id` is on now its trigger input: the last reading right
+  /// away, corrected by a fresh read. Main-thread only.
+  func setInputTriggerToCurrentInput(id: String, name: String) {
+    let shown = currentDisplayInputs[id]
+    if let shown { setInputTrigger(id: id, name: name, inputValue: shown) }
+    guard MonitorInputService.isSupported,
+      let display = connectedDisplays.first(where: { $0.id == id })
+    else { return }
+    ddcQueue.async { [weak self] in
+      let value = MonitorInputService.readInputSource(for: display.displayID)
+      DispatchQueue.main.async {
+        guard let self, let value, self.connectedDisplays.contains(where: { $0.id == id }),
+          let trigger = self.inputTriggers[id], trigger.inputValue == shown,
+          value != trigger.otherInputValue
+        else { return }
+        self.currentDisplayInputs[id] = value
+        self.seenDisplayInputs[id, default: []].insert(value)
+        self.setInputTrigger(id: id, name: name, inputValue: value)
+      }
+    }
+  }
+
+  /// Set (or with `nil`, clear) the input `id` is on while it shows the other
+  /// Mac. Main-thread only.
+  func setOtherMacInput(id: String, inputValue: Int?) {
+    guard let trigger = inputTriggers[id] else { return }
+    disabledOtherInputs.removeValue(forKey: id)
+    inputTriggers[id] = InputTrigger(
+      name: trigger.name, inputValue: trigger.inputValue, otherInputValue: inputValue)
+  }
+
+  /// Read VCP `0x60` once for all currently online external displays so the
+  /// Settings UI can show their live input values. Main-thread only.
+  func refreshCurrentInputs() {
+    guard MonitorInputService.isSupported, isInputSwitchingEnabled, !isAsleep else { return }
+    let displays = connectedDisplays
+    guard !displays.isEmpty else { return }
+    ddcQueue.async { [weak self] in
+      var readings: [String: Int] = [:]
+      for display in displays {
+        if let value = MonitorInputService.readInputSource(for: display.displayID) {
+          readings[display.id] = value
+        }
+      }
+      DispatchQueue.main.async {
+        guard let self else { return }
+        let onlineIDs = Set(self.connectedDisplays.map { $0.id })
+        for display in displays where onlineIDs.contains(display.id) {
+          if let value = readings[display.id] {
+            self.currentDisplayInputs[display.id] = value
+            self.seenDisplayInputs[display.id, default: []].insert(value)
+          } else {
+            self.currentDisplayInputs.removeValue(forKey: display.id)
+          }
+        }
+      }
+    }
+  }
+
   // MARK: - Reconfiguration Handling
 
   /// The C callback can't capture context, so `self` is recovered from the
@@ -236,6 +437,7 @@ final class DisplayMonitor: ObservableObject {
   func refreshNow() {
     guard started else { return }
     reconcile()
+    refreshCurrentInputs()
   }
 
   private func scheduleReconcile() {
@@ -260,12 +462,20 @@ final class DisplayMonitor: ObservableObject {
       scheduleReconcile()
       return
     }
+    ddcQueue.async { MonitorInputService.forgetServices() }
     let settling = Date() < wakeSettleDeadline
     if !settling { retryDocks.removeAll() }
     let onlineIDs = Set(online.map { $0.id })
     let appeared = onlineIDs.subtracting(presentUUIDs).union(retryDocks)
     presentUUIDs = onlineIDs
-    if connectedDisplays != online { connectedDisplays = online }
+    if connectedDisplays != online {
+      connectedDisplays = online
+      lastObservedInputs = lastObservedInputs.filter { onlineIDs.contains($0.key) }
+      unreadableStreaks = unreadableStreaks.filter { onlineIDs.contains($0.key) }
+      refusedInputSwitches = refusedInputSwitches.filter { onlineIDs.contains($0.key) }
+      currentDisplayInputs = currentDisplayInputs.filter { onlineIDs.contains($0.key) }
+      updateInputPollTimer()
+    }
     refreshTriggerNames(from: online)
 
     let docked = online.filter { display in
@@ -304,9 +514,12 @@ final class DisplayMonitor: ObservableObject {
   private func noteWillSleep() {
     reconcileTimer?.cancel()
     reconcileTimer = nil
+    inputPollTimer?.cancel()
+    inputPollTimer = nil
     isAsleep = true
     retryDocks = []
     presentAtSleep = presentUUIDs
+    unreadableStreaks.removeAll()
   }
 
   /// Open the settle window and force a reconcile: if the display picture
@@ -318,6 +531,110 @@ final class DisplayMonitor: ObservableObject {
     wakeTakeNotBefore = Date().addingTimeInterval(Constants.wakeTakeDelay)
     wakeSettleDeadline = Date().addingTimeInterval(Constants.wakeSettleWindow)
     scheduleReconcile()
+    updateInputPollTimer()
+  }
+
+  // MARK: - Input Polling
+
+  private func updateInputPollTimer() {
+    guard started, isInputSwitchingEnabled, MonitorInputService.isSupported, !isAsleep else {
+      inputPollTimer?.cancel()
+      inputPollTimer = nil
+      return
+    }
+    let hasActiveTargets = connectedDisplays.contains { inputTriggers[$0.id] != nil }
+    guard hasActiveTargets else {
+      inputPollTimer?.cancel()
+      inputPollTimer = nil
+      return
+    }
+    guard inputPollTimer == nil else { return }
+
+    let timer = DispatchSource.makeTimerSource(queue: .main)
+    timer.schedule(
+      deadline: .now() + Constants.inputPollInterval,
+      repeating: Constants.inputPollInterval,
+      leeway: .milliseconds(300))
+    timer.setEventHandler { [weak self] in self?.pollInputs() }
+    timer.resume()
+    inputPollTimer = timer
+  }
+
+  private func pollInputs() {
+    guard !isAsleep, !isPollingInputs, Date() >= wakeTakeNotBefore else { return }
+    let targets = connectedDisplays.filter { inputTriggers[$0.id] != nil }
+    guard !targets.isEmpty else {
+      updateInputPollTimer()
+      return
+    }
+
+    isPollingInputs = true
+    ddcQueue.async { [weak self] in
+      var results: [(ExternalDisplay, Int?)] = []
+      for display in targets {
+        results.append((display, MonitorInputService.readInputSource(for: display.displayID)))
+      }
+
+      DispatchQueue.main.async {
+        guard let self else { return }
+        self.isPollingInputs = false
+        guard !self.isAsleep, self.isInputSwitchingEnabled else { return }
+        let onlineIDs = Set(self.connectedDisplays.map { $0.id })
+
+        for (display, current) in results {
+          guard onlineIDs.contains(display.id), let trigger = self.inputTriggers[display.id]
+          else { continue }
+          let targetValue = trigger.inputValue
+          let observed: Int
+          if let current {
+            self.currentDisplayInputs[display.id] = current
+            self.seenDisplayInputs[display.id, default: []].insert(current)
+            self.unreadableStreaks.removeValue(forKey: display.id)
+            observed = current
+          } else {
+            let streak = (self.unreadableStreaks[display.id] ?? 0) + 1
+            self.unreadableStreaks[display.id] = streak
+            guard streak >= Constants.unreadableReadsBeforeSentinel else { continue }
+            self.currentDisplayInputs.removeValue(forKey: display.id)
+            observed = Constants.unreadableInputSentinel
+          }
+          // Seed on the first read rather than firing spuriously.
+          guard let previous = self.lastObservedInputs[display.id] else {
+            self.lastObservedInputs[display.id] = observed
+            continue
+          }
+          let refused = self.refusedInputSwitches[display.id]
+          var handled = true
+          if let refused, refused.input == observed,
+            Date().timeIntervalSince(refused.since) >= Constants.inputSwitchRetryWindow
+          {
+            Log.app.notice("DisplayMonitor: \(display.name) input switch to \(observed) dropped")
+          } else if previous != targetValue && observed == targetValue {
+            handled = self.onTriggerDisplayInputSelected?(display.name, targetValue) != false
+            if handled {
+              Log.app.notice(
+                "DisplayMonitor: \(display.name) input switched (\(previous) -> \(targetValue))"
+              )
+            }
+          } else if self.sendOnInputSwitchAway, let other = trigger.otherInputValue,
+            previous != other, observed == other
+          {
+            handled = self.onTriggerDisplayInputDeselected?(display.name, observed) != false
+            if handled {
+              Log.app.notice(
+                "DisplayMonitor: \(display.name) input switched away (\(previous) -> \(observed))"
+              )
+            }
+          }
+          if handled {
+            self.lastObservedInputs[display.id] = observed
+            self.refusedInputSwitches.removeValue(forKey: display.id)
+          } else if refused?.input != observed {
+            self.refusedInputSwitches[display.id] = (observed, Date())
+          }
+        }
+      }
+    }
   }
 
   // MARK: - Display Enumeration
@@ -342,7 +659,8 @@ final class DisplayMonitor: ObservableObject {
       }
       return ExternalDisplay(
         id: CFUUIDCreateString(nil, uuid) as String,
-        name: displayName(for: id))
+        name: displayName(for: id),
+        displayID: id)
     }
     return displays.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
   }
@@ -374,6 +692,19 @@ final class DisplayMonitor: ObservableObject {
       updated[display.id] = display.name
     }
     if updated != triggerDisplays { triggerDisplays = updated }
+
+    var updatedInputs = inputTriggers
+    for display in online
+    where updatedInputs[display.id] != nil && updatedInputs[display.id]?.name != display.name
+      && display.name != Self.fallbackDisplayName
+    {
+      if let existing = updatedInputs[display.id] {
+        updatedInputs[display.id] = InputTrigger(
+          name: display.name, inputValue: existing.inputValue,
+          otherInputValue: existing.otherInputValue)
+      }
+    }
+    if updatedInputs != inputTriggers { inputTriggers = updatedInputs }
   }
 
   private func saveTriggerDisplays() {
@@ -401,5 +732,29 @@ final class DisplayMonitor: ObservableObject {
     }
     defaults.removeObject(forKey: Self.legacyTakeOnWakeDefaultsKey)
     wakeTriggerDisplays = stored.intersection(triggerDisplays.keys)
+  }
+
+  private func saveInputTriggers() {
+    do {
+      let data = try JSONEncoder().encode(inputTriggers)
+      UserDefaults.standard.set(data, forKey: Self.inputTriggersDefaultsKey)
+    } catch {
+      Log.app.error("Failed to save input triggers: \(error)")
+    }
+  }
+
+  private func loadInputTriggers() {
+    isInputSwitchingEnabled = UserDefaults.standard.bool(
+      forKey: Self.inputSwitchingEnabledDefaultsKey)
+    sendOnInputSwitchAway = UserDefaults.standard.bool(
+      forKey: Self.sendOnInputSwitchAwayDefaultsKey)
+    guard let data = UserDefaults.standard.data(forKey: Self.inputTriggersDefaultsKey) else {
+      return
+    }
+    do {
+      inputTriggers = try JSONDecoder().decode([String: InputTrigger].self, from: data)
+    } catch {
+      Log.app.error("Failed to load input triggers: \(error)")
+    }
   }
 }

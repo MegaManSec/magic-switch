@@ -661,11 +661,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
   /// the display trigger because it has to work while the peer is asleep (an
   /// unreachable peer isn't holding the peripherals anymore); `send` and
   /// `toggle` need the peer awake anyway, so they go through the menu's
-  /// health-checked path.
-  private func performFullSetCommand(_ direction: SwitchDirection) {
+  /// health-checked path. `onSwitch` fires once a switch is actually going to
+  /// happen.
+  private func performFullSetCommand(
+    _ direction: SwitchDirection, onSwitch: @escaping () -> Void = {}
+  ) {
     switch direction {
     case .take:
-      takeAllPeripheralsIfAway()
+      takeAllPeripheralsIfAway(onTake: onSwitch)
     case .send, .toggle:
       // Reachability is left to the live health check in `performSwitch`,
       // not the last poll; the other refusals mirror the menu's greyed row.
@@ -680,18 +683,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
         return
       }
       guard let device = networkStore.networkDevices.first else { return }
-      performSwitch(with: device, direction: direction)
+      performSwitch(with: device, direction: direction, onSwitch: onSwitch)
     }
   }
 
   // MARK: - Action Handlers
 
   /// Runs the switch handoff with `device`. Triggered by clicking a Mac row in
-  /// the menu (`toggle`) and by the URL scheme's full-set `send` and `toggle`
+  /// the menu (`toggle`) and by `performFullSetCommand`'s `send` and `toggle`
   /// (full-set `take` goes through `takeAllPeripheralsIfAway` instead — see
   /// `performFullSetCommand`). `checkHealth` confirms the peer can accept an
   /// authenticated command before we touch any local Bluetooth state.
-  private func performSwitch(with device: NetworkDevice, direction: SwitchDirection = .toggle) {
+  private func performSwitch(
+    with device: NetworkDevice, direction: SwitchDirection = .toggle,
+    onSwitch: @escaping () -> Void = {}
+  ) {
     // Don't start a full-set switch while a per-peripheral pair/handoff is in
     // flight: it would issue a re-entrant connect/unregister on a peripheral
     // that's already transitioning. The dropdown disables the Mac row for this
@@ -710,7 +716,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
             guard let self = self else { return }
             self.bluetoothStore.isFullSetSwitchPending = false
             guard !self.bluetoothStore.isAnyPeripheralTransitioning else { return }
-            self.handleSwitchAction(status: status, device: device, direction: direction)
+            self.handleSwitchAction(
+              status: status, device: device, direction: direction, onSwitch: onSwitch)
           }
         case .failure(let error):
           self.bluetoothStore.isFullSetSwitchPending = false
@@ -735,18 +742,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
   private func handleSwitchAction(
     status: BluetoothPeripheralStore.ConnectionStatus,
     device: NetworkDevice,
-    direction: SwitchDirection
+    direction: SwitchDirection,
+    onSwitch: () -> Void
   ) {
     switch status {
     case .allConnected:
       // `checkHealth` already received an authenticated PING reply, so the
       // handoff can release locally without a second preflight connection.
+      onSwitch()
       beginTransfer(.sending)
       performHandoffToPeer(device: device)
+    case .partial where direction == .send:
+      // The full-set rollback would also reconnect the peripherals the peer holds.
+      let here = bluetoothStore.peripherals.filter {
+        bluetoothStore.connectionState(for: $0.id) == .connected
+      }
+      guard !here.isEmpty else { return }
+      onSwitch()
+      for peripheral in here { bluetoothStore.sendPeripheralToPeer(peripheral) }
     case .allDisconnected:
       // An explicit `send` is idempotent: nothing on this Mac means nothing
       // to do — a repeated hotkey must not turn into a take.
       guard direction != .send else { return }
+      onSwitch()
       takeAllPeripherals(from: device)
     case .partial:
       NotificationManager.showNotification(
@@ -764,7 +782,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
   /// everything, then connect each peripheral locally. Shows "receiving"
   /// immediately; no preflight is needed because `executeCommand(.unregisterAll)`
   /// *is* the preflight — if it fails, nothing has changed locally yet.
-  /// Shared by the menu's full-set switch and the display trigger. Safe when
+  /// Shared by the menu's full-set switch and `takeAllPeripheralsIfAway`. Safe when
   /// some peripherals are already on this Mac: the peer only releases what it
   /// holds, and `connectPeripheralFromPeer` adopts an already-live connection.
   private func takeAllPeripherals(from device: NetworkDevice) {
@@ -823,13 +841,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
     }
   }
 
-  /// Wire the display trigger: when a display the user marked in Settings →
-  /// Other connects, take the full set onto this Mac via
-  /// `takeAllPeripheralsIfAway` — never a send, and it works while the other
-  /// Mac sleeps.
+  /// Wire the display triggers: when a display the user marked in Settings →
+  /// Other connects, or a monitor switches to this Mac's input, take the full
+  /// set onto this Mac via `takeAllPeripheralsIfAway`, which works while the
+  /// other Mac sleeps. A monitor switching to the other Mac's input sends.
   private func setupDisplayTrigger() {
     displayMonitor.onTriggerDisplaysConnected = { [weak self] names, onWake in
       self?.handleTriggerDisplaysConnected(names, onWake: onWake) ?? false
+    }
+    displayMonitor.onTriggerDisplayInputSelected = { [weak self] name, inputValue in
+      self?.handleTriggerDisplayInputSelected(name, inputValue: inputValue) ?? false
+    }
+    displayMonitor.onTriggerDisplayInputDeselected = { [weak self] name, newInputValue in
+      self?.handleTriggerDisplayInputDeselected(name, newInputValue: newInputValue) ?? false
     }
     displayMonitor.start()
   }
@@ -862,8 +886,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
     }
   }
 
+  /// A monitor's VCP `0x60` input switched to this Mac's configured port
+  /// (runs on main).
+  private func handleTriggerDisplayInputSelected(_ name: String, inputValue: Int) -> Bool {
+    let inputLabel = MonitorInputService.label(for: inputValue)
+    return takeAllPeripheralsIfAway {
+      NotificationManager.showNotification(
+        title: String(localized: "Monitor Input Switched"),
+        body: String(
+          localized:
+            "\(name) switched to \(inputLabel) — switching your peripherals to this Mac."),
+        identifier: "display-input-trigger-switch"
+      )
+    }
+  }
+
+  /// A monitor's VCP `0x60` input switched to the other Mac's input (runs on
+  /// main). Hands peripherals to the peer if any are on this Mac. Returns
+  /// `false` while `canTakeAllPeripherals` refuses or the peer is unreachable;
+  /// `performFullSetCommand` reports the other refusals.
+  private func handleTriggerDisplayInputDeselected(_ name: String, newInputValue: Int) -> Bool {
+    guard canTakeAllPeripherals else { return false }
+    guard
+      bluetoothStore.peripherals.contains(where: {
+        bluetoothStore.connectionState(for: $0.id) == .connected
+      })
+    else { return true }
+    if case .unreachable? = networkStore.switchBlocker() { return false }
+    let inputLabel = MonitorInputService.label(for: newInputValue)
+    performFullSetCommand(.send) {
+      NotificationManager.showNotification(
+        title: String(localized: "Monitor Input Switched"),
+        body: String(
+          localized:
+            "\(name) switched to \(inputLabel) — sending your peripherals to the other Mac."),
+        identifier: "display-input-send-switch"
+      )
+    }
+    return true
+  }
+
   /// Take the full set onto this Mac in response to an automatic or external
-  /// claim — the display trigger, the URL scheme's full-set `take` — with the
+  /// claim — the display and monitor input triggers, a full-set `take` — with the
   /// same guards as the menu switch, plus two of its own: this Mac must be
   /// awake with Bluetooth healthy — such a trigger must never ask the peer to
   /// release peripherals this Mac then can't take — and "everything already
@@ -871,7 +935,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
   /// menu there's no clicked row to target: use the trusted peer, or fall
   /// back to a plain local grab when none is registered — the trigger is a
   /// claim on the peripherals either way. `onTake` fires once a take is
-  /// actually going to happen, so the display trigger can announce itself.
+  /// actually going to happen, so the display and monitor triggers can
+  /// announce themselves.
   /// Returns `false` when the guards refuse it up front.
   @discardableResult
   private func takeAllPeripheralsIfAway(onTake: @escaping () -> Void = {}) -> Bool {

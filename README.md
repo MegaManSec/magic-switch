@@ -82,7 +82,7 @@ A Magic keyboard, trackpad or mouse waits for the last Mac it used. If that Mac 
 
 Usually that's all you need to do, because Magic Switch is already trying to connect it. When a peripheral should come to this Mac but doesn't connect, this Mac looks for it every few seconds for 10 minutes and connects it as soon as it's back on. That happens after:
 
-- **a switch to this Mac**: from either Mac's menu, a keyboard shortcut, the URL scheme, or a marked display;
+- **a switch to this Mac**: from either Mac's menu, a keyboard shortcut, the URL scheme, a marked display, or a monitor input;
 - **a handoff**: your other Mac gave this Mac its peripherals as it went to sleep or shut down;
 - **a drop**: a peripheral dropped off this Mac;
 - **a wake**: this Mac woke up, for what it had before sleeping and what an unreachable other Mac left behind;
@@ -138,7 +138,8 @@ Run it on the Mac that should act; `-g` keeps your current app focused. `take` w
 - **Reconnect peripherals if they drop** (on by default): the 10-minute retries in [If a peripheral won't connect](#if-a-peripheral-wont-connect).
 - **Switch peripherals without unpairing them** (off by default): reconnect peripherals instead of pairing them again, for ones that stay paired with both Macs at once. Leave it off with Apple's Magic keyboards, trackpads and mice, and older Apple keyboards: with it on, they go back to the last Mac they used.
 - **Keyboard Shortcuts**: send, take or toggle every peripheral. A take shortcut works even while the other Mac is asleep.
-- **Take Peripherals When a Display Connects**: mark your desk's display, and connecting this Mac to it takes your peripherals over, as in the [example](#example); so does starting Magic Switch while it's connected. Click the sunrise button on its row to have waking up while connected count too.
+- **Take Peripherals When a Display Connects**: for a Mac you plug into a display, like a laptop at a desk. Mark the display, and connecting this Mac to it takes your peripherals over, as in the [example](#example); so does starting Magic Switch while it's connected. Click the sunrise button on its row to have waking up while connected count too.
+- **Take Peripherals When a Monitor Switches Input** (Mac with Apple silicon; not in the App Store version): for one monitor cabled to both Macs, switched with its input button. A monitor that stays connected to this Mac while it shows your other Mac never fires the section above; if yours disconnects instead, mark it there. Turn on **Use a monitor cabled to both Macs**, then turn on the monitor's row while it shows this Mac: switching the monitor back to this Mac's input takes your peripherals over. The monitor must report its input over DDC/CI; one that can't says **DDC/CI input unavailable**. **Send peripherals when a monitor switches to your other Mac** sends them to your other Mac when the monitor switches to the input you choose for that Mac, for when it can't read the monitor, for example because it runs the App Store version.
 - **Updates**: see [Updates](#updates).
 
 <p align="center">

@@ -138,6 +138,59 @@ struct OtherSettingsView: View {
         }
       }
       #if !APP_STORE
+        if MonitorInputService.isSupported {
+          Section {
+            Toggle(
+              "Use a monitor cabled to both Macs",
+              isOn: Binding(
+                get: { displayMonitor.isInputSwitchingEnabled },
+                set: { displayMonitor.setInputSwitchingEnabled($0) }
+              )
+            )
+            .help(
+              "Switch peripherals to this Mac automatically when a selected monitor's input (DisplayPort, HDMI, etc.) switches to this Mac."
+            )
+
+            if displayMonitor.isInputSwitchingEnabled {
+              Toggle(
+                "Send peripherals when a monitor switches to your other Mac",
+                isOn: Binding(
+                  get: { displayMonitor.sendOnInputSwitchAway },
+                  set: { displayMonitor.setSendOnInputSwitchAway($0) }
+                )
+              )
+              .help(
+                "Also send peripherals to your other Mac when a monitor below switches to the input you choose for it. For when your other Mac can't read the monitor, for example with the App Store version."
+              )
+
+              if inputTriggerRows.isEmpty {
+                Text("No external displays connected.")
+                  .foregroundColor(.secondary)
+                  .help("Connect a DDC/CI display to this Mac and it will appear here.")
+              } else {
+                ForEach(inputTriggerRows) { row in
+                  inputTriggerRow(for: row)
+                }
+              }
+            }
+          } header: {
+            HStack {
+              Text("Take Peripherals When a Monitor Switches Input")
+                .help("Works with monitors that report their input over DDC/CI.")
+              Spacer()
+              if displayMonitor.isInputSwitchingEnabled {
+                Button(action: { displayMonitor.refreshCurrentInputs() }) {
+                  Image(systemName: "arrow.clockwise")
+                }
+                .buttonStyle(.borderless)
+                .help("Re-read the input each connected monitor is on.")
+                .accessibilityLabel("Refresh monitor inputs")
+              }
+            }
+          }
+        }
+      #endif
+      #if !APP_STORE
         Section(header: Text("Updates")) {
           versionRow
           Toggle(
@@ -318,6 +371,152 @@ struct OtherSettingsView: View {
       set: { displayMonitor.setTriggerEnabled($0, id: row.id, name: row.name) }
     )
   }
+
+  #if !APP_STORE
+    private var inputTriggerRows: [DisplayRow] {
+      let connected = displayMonitor.connectedDisplays.map {
+        DisplayRow(id: $0.id, name: $0.name, isConnected: true)
+      }
+      let connectedIDs = Set(connected.map { $0.id })
+      let remembered = displayMonitor.inputTriggers
+        .filter { !connectedIDs.contains($0.key) }
+        .map { DisplayRow(id: $0.key, name: $0.value.name, isConnected: false) }
+        .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+      return connected + remembered
+    }
+
+    @ViewBuilder
+    private func inputTriggerRow(for row: DisplayRow) -> some View {
+      let configured = displayMonitor.inputTriggers[row.id]?.inputValue
+      let current = displayMonitor.currentDisplayInputs[row.id]
+
+      if row.isConnected {
+        HStack {
+          VStack(alignment: .leading, spacing: 2) {
+            Text(row.name)
+            if let configured {
+              if let current, current != configured {
+                Text(
+                  "Triggers on \(MonitorInputService.label(for: configured)) · Current: \(MonitorInputService.label(for: current))"
+                )
+                .font(.caption)
+                .foregroundColor(.secondary)
+              } else {
+                Text("Triggers on \(MonitorInputService.label(for: configured))")
+                  .font(.caption)
+                  .foregroundColor(.secondary)
+              }
+            } else if let current {
+              Text("Current: \(MonitorInputService.label(for: current))")
+                .font(.caption)
+                .foregroundColor(.secondary)
+            } else {
+              Text("DDC/CI input unavailable")
+                .font(.caption)
+                .foregroundColor(.secondary)
+            }
+          }
+          Spacer()
+          if let configured, let current, current != configured,
+            current != displayMonitor.inputTriggers[row.id]?.otherInputValue
+          {
+            Button("Use \(MonitorInputService.label(for: current))") {
+              displayMonitor.setInputTriggerToCurrentInput(id: row.id, name: row.name)
+            }
+            .buttonStyle(.bordered)
+            .help(
+              "Trigger on \(MonitorInputService.label(for: current)) instead of \(MonitorInputService.label(for: configured))."
+            )
+          }
+          Toggle(
+            row.name,
+            isOn: Binding(
+              get: { configured != nil },
+              set: { enabled in
+                if enabled {
+                  displayMonitor.setInputTriggerToCurrentInput(id: row.id, name: row.name)
+                } else {
+                  displayMonitor.setInputTrigger(id: row.id, name: row.name, inputValue: nil)
+                }
+              }
+            )
+          )
+          .labelsHidden()
+          .disabled(configured == nil && current == nil)
+          .help(
+            configured.map {
+              String(
+                localized:
+                  "Switch your peripherals to this Mac whenever \(row.name) switches to \(MonitorInputService.label(for: $0))."
+              )
+            }
+              ?? String(
+                localized:
+                  "Turn on while \(row.name) shows this Mac. Switching it back to this Mac then takes your peripherals."
+              )
+          )
+          .accessibilityLabel("Take peripherals when \(row.name) switches to this Mac")
+        }
+        if displayMonitor.sendOnInputSwitchAway, let configured {
+          otherMacInputRow(for: row, excluding: configured)
+        }
+      } else {
+        HStack {
+          VStack(alignment: .leading, spacing: 2) {
+            Text(row.name)
+            if let configured {
+              Text("Not connected · On \(MonitorInputService.label(for: configured))")
+                .font(.caption)
+                .foregroundColor(.secondary)
+            } else {
+              Text("Not connected")
+                .font(.caption)
+                .foregroundColor(.secondary)
+            }
+          }
+          Spacer()
+          Button(action: {
+            displayMonitor.setInputTrigger(id: row.id, name: row.name, inputValue: nil)
+          }) {
+            Image(systemName: "trash")
+              .foregroundColor(.red)
+          }
+          .help("Forget input trigger for \(row.name).")
+          .accessibilityLabel("Forget input trigger for \(row.name)")
+        }
+      }
+    }
+
+    @ViewBuilder
+    private func otherMacInputRow(for row: DisplayRow, excluding configured: Int) -> some View {
+      let other = displayMonitor.inputTriggers[row.id]?.otherInputValue
+      let choices = displayMonitor.seenDisplayInputs[row.id, default: []]
+        .union(other.map { [$0] } ?? [])
+        .subtracting([configured])
+        .sorted()
+      if choices.isEmpty {
+        Text(
+          "Switch \(row.name) to your other Mac and back, then choose its input here. If it isn't listed, this Mac can't read \(row.name) while it shows your other Mac."
+        )
+        .font(.caption)
+        .foregroundColor(.secondary)
+      } else {
+        Picker(
+          "Your other Mac's input",
+          selection: Binding(
+            get: { other },
+            set: { displayMonitor.setOtherMacInput(id: row.id, inputValue: $0) }
+          )
+        ) {
+          Text("Not set").tag(Int?.none)
+          ForEach(choices, id: \.self) { input in
+            Text(MonitorInputService.label(for: input)).tag(Int?.some(input))
+          }
+        }
+        .help("Peripherals go to your other Mac when \(row.name) switches to this input.")
+      }
+    }
+  #endif
 
   /// Why the enabled Bluetooth transport can't run right now, if it can't.
   private var bluetoothRadioProblem: String? {
