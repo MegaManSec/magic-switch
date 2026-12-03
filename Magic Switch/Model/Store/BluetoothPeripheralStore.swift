@@ -546,8 +546,8 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
     loadTypeOverrides()
     loadDeviceClasses()
     loadPINPairingAddresses()
-    fetchConnectedPeripherals()
     registerForSystemBluetoothConnects()
+    fetchConnectedPeripherals()
     setupSleepRelease()
   }
 
