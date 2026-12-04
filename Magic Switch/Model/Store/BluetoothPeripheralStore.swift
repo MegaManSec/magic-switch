@@ -51,6 +51,8 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
     static let unbondSettle: TimeInterval = 0.5
     /// Gap between one pairing finishing and the next one starting.
     static let pairSettle: TimeInterval = 1
+    /// Window in which system connect notifications share one snapshot.
+    static let connectSnapshotCoalesce: TimeInterval = 0.5
     /// The PIN that older peripherals without keys have built in.
     static let fixedPINCode = "0000"
     /// How long `waitForLocalDisconnect` waits for a released device to
@@ -340,6 +342,10 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
   /// Bluetooth menu (not via Magic Switch). Used to keep the Peripherals tab
   /// live without polling.
   private var globalConnectObserver: IOBluetoothUserNotification?
+
+  /// See `snapshotAfterSystemConnect`. Main-only.
+  private var connectSnapshotHeld = false
+  private var connectSnapshotPending = false
 
   /// Peripherals the auto-reconnect watcher is trying to get onto this Mac,
   /// keyed by id, with the time each was armed (for the `reconnectMaxWindow`
@@ -915,7 +921,7 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
     fromDevice device: IOBluetoothDevice
   ) {
     guard let address = device.addressString else {
-      fetchConnectedPeripherals()
+      DispatchQueue.main.async { [weak self] in self?.snapshotAfterSystemConnect() }
       return
     }
     DispatchQueue.main.async { [weak self] in
@@ -923,8 +929,27 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
       if self.hasActiveReleaseLease(address) {
         self.enforceReleaseLease(for: device, address: address)
       } else {
-        self.fetchConnectedPeripherals()
+        self.snapshotAfterSystemConnect()
       }
+    }
+  }
+
+  /// Snapshot now, then fold any further connects within
+  /// `connectSnapshotCoalesce` into one trailing snapshot. Main-only.
+  private func snapshotAfterSystemConnect() {
+    guard !connectSnapshotHeld else {
+      connectSnapshotPending = true
+      return
+    }
+    connectSnapshotHeld = true
+    fetchConnectedPeripherals()
+    DispatchQueue.main.asyncAfter(deadline: .now() + Constants.connectSnapshotCoalesce) {
+      [weak self] in
+      guard let self = self else { return }
+      self.connectSnapshotHeld = false
+      guard self.connectSnapshotPending else { return }
+      self.connectSnapshotPending = false
+      self.snapshotAfterSystemConnect()
     }
   }
 
