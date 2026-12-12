@@ -312,18 +312,21 @@ struct OtherSettingsView: View {
   @ViewBuilder
   private func displayRow(for row: DisplayRow) -> some View {
     if row.isConnected {
+      let help = String(
+        localized:
+          "Switch your peripherals to this Mac whenever \(row.name) connects. Display ID: \(row.id)."
+      )
       HStack {
         Text(row.name)
+          .help(help)
         Spacer()
         if displayMonitor.triggerDisplays[row.id] != nil {
           wakeToggle(for: row)
         }
         Toggle(row.name, isOn: triggerBinding(for: row))
           .labelsHidden()
+          .help(help)
       }
-      .help(
-        "Switch your peripherals to this Mac whenever \(row.name) connects. Display ID: \(row.id)."
-      )
     } else {
       HStack {
         VStack(alignment: .leading, spacing: 2) {
