@@ -623,6 +623,16 @@
         }
       }
     },
+    "Adds a link button to each peripheral on the Peripherals tab. A peripheral with it on switches by reconnecting instead of re-pairing, so it switches faster and stays paired to both Macs. Not for Apple's Magic keyboard, trackpad, or mouse, which reconnect to the last Mac." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añade un botón de enlace a cada periférico en la pestaña Periféricos. Un periférico con él activado cambia reconectándose en vez de volver a emparejarse, así cambia más rápido y sigue emparejado con ambos Macs. No para el teclado, el trackpad ni el ratón Magic de Apple, que se reconectan al último Mac."
+          }
+        }
+      }
+    },
     "Allow Magic Switch in System Settings → Privacy & Security → Bluetooth." : {
       "comment" : "System Settings → Privacy & Security → Bluetooth is a macOS UI path",
       "localizations" : {
@@ -847,6 +857,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Buscar actualizaciones automáticamente"
+          }
+        }
+      }
+    },
+    "Choose peripherals to switch without unpairing" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir qué periféricos cambian sin desemparejarse"
           }
         }
       }
@@ -3155,12 +3175,12 @@
         }
       }
     },
-    "Switch by reconnecting instead of re-pairing. A peripheral paired to both Macs is then handed over without re-pairing, so it switches faster and stays paired to both. Off by default; not for Apple's Magic keyboard, trackpad, or mouse, which reconnect to the last Mac." : {
+    "Switch %@ without unpairing" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cambia reconectando en vez de volver a emparejar. Un periférico emparejado con ambos Macs se entrega sin volver a emparejarlo, así cambia más rápido y sigue emparejado con ambos. Desactivado por defecto; no para el teclado, el trackpad ni el ratón Magic de Apple, que se reconectan al último Mac."
+            "value" : "Cambiar %@ sin desemparejarlo"
           }
         }
       }
@@ -3215,12 +3235,12 @@
         }
       }
     },
-    "Switch peripherals without unpairing them" : {
+    "Switch this peripheral by reconnecting instead of re-pairing, so it stays paired to both Macs. Do the same on your other Mac. Not for Apple's Magic keyboard, trackpad, or mouse." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cambiar periféricos sin desemparejarlos"
+            "value" : "Cambia este periférico reconectándolo en vez de volver a emparejarlo, así sigue emparejado con ambos Macs. Haz lo mismo en tu otro Mac. No para el teclado, el trackpad ni el ratón Magic de Apple."
           }
         }
       }
