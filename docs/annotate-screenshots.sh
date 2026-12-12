@@ -79,15 +79,19 @@ annotate() {
 }
 
 # ---- Peripherals tab ----
-annotate peripheral-tab "#292929" 0 88 560 47 \
-"2 988 145 988 182
-3 1105 350 1105 314
-1 1050 478 1082 478
-4 815 204 855 204" \
-"1|Register a Magic device so Magic Switch can manage and hand it off
+# The raw is the tab rendered with sample peripherals, with the Other tab's
+# "Choose peripherals to switch without unpairing" on.
+annotate peripheral-tab "#1E1E1E" 0 88 620 47 \
+"2 897 160 897 214
+3 1101 410 1101 355
+5 1007 410 1007 355
+1 1030 529 1062 529
+4 740 240 778 240" \
+"1|Register a peripheral so Magic Switch can manage and hand it off
 2|Send — hand this peripheral to the other Mac
 3|Remove — stop managing this peripheral
-4|Battery level, live while the peripheral is connected to this Mac"
+4|Battery level, live while the peripheral is connected to this Mac
+5|Switch it without re-pairing — shown once chosen on the Other tab"
 
 # ---- Peripherals tab: type picker (single badge) ----
 annotate peripheral-type-picker "#292929" 0 88 730 47 \
@@ -119,7 +123,9 @@ annotate macs-tab "#282828" 0 88 490 47 \
 # (+16,-1073 against the stitch); it takes over from there to the gap above
 # Updates, where mid resumes so the heading sits 67 px below the box, as in
 # mid. The overlay scrollbar is painted out, and the top-right corner, which
-# showed the desktop through it, is the top-left one mirrored.
+# showed the desktop through it, is the top-left one mirrored. Row 5's label in
+# other-tab-top.png was redrawn with CoreText (13 pt system font at 2x, #DEDEDE)
+# after its rename.
 if [ -f "$RAW/other-tab-top.png" ]; then
   magick \
     \( "$RAW/other-tab-top.png"      -crop 1184x858+0+0   +repage \) \
@@ -151,7 +157,7 @@ annotate other-tab "#1E1E1E" 752 88 2344 47 \
 2|Bluetooth fallback — connect when the network blocks the Macs
 3|Release peripherals to the other Mac when this Mac sleeps or shuts down
 4|Reconnect peripherals automatically if they drop
-5|Hand over peripherals paired to both Macs without re-pairing
+5|Choose peripherals that switch without re-pairing, on the Peripherals tab
 6|Record a shortcut — send, take, or toggle every peripheral from anywhere
 7|A marked display — plugging this Mac into it switches peripherals here
 8|Also switch when this Mac wakes with that display connected

@@ -16,8 +16,8 @@ struct OtherSettingsView: View {
   private var releaseOnSleep: Bool = true
   @AppStorage(BluetoothPeripheralStore.autoReconnectDefaultsKey)
   private var autoReconnect: Bool = true
-  @AppStorage(BluetoothPeripheralStore.keepPairingsOnSwitchDefaultsKey)
-  private var keepPairingsOnSwitch: Bool = false
+  @AppStorage(BluetoothPeripheralStore.choosesKeptPairingsDefaultsKey)
+  private var choosesKeptPairings: Bool = false
 
   private var releaseOnSleepTitle: LocalizedStringKey {
     BluetoothPeripheralStore.handsOffAtShutdown
@@ -78,9 +78,9 @@ struct OtherSettingsView: View {
           .help(
             "Keep trying for up to 10 minutes to reconnect a peripheral that dropped from this Mac, and take over the ones your other Mac leaves behind when it sleeps. Never takes a peripheral your other Mac is using."
           )
-        Toggle("Switch peripherals without unpairing them", isOn: $keepPairingsOnSwitch)
+        Toggle("Choose peripherals to switch without unpairing", isOn: $choosesKeptPairings)
           .help(
-            "Switch by reconnecting instead of re-pairing. A peripheral paired to both Macs is then handed over without re-pairing, so it switches faster and stays paired to both. Off by default; not for Apple's Magic keyboard, trackpad, or mouse, which reconnect to the last Mac."
+            "Adds a link button to each peripheral on the Peripherals tab. A peripheral with it on switches by reconnecting instead of re-pairing, so it switches faster and stays paired to both Macs. Not for Apple's Magic keyboard, trackpad, or mouse, which reconnect to the last Mac."
           )
       }
       Section(header: Text("Keyboard Shortcuts")) {

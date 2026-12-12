@@ -100,8 +100,9 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
     /// stops a release whose disconnect notification never arrived from
     /// leaving a stale flag that suppresses a real reconnect.
     static let intentionalReleaseGrace: TimeInterval = 60
-    /// In keep-pairings mode, how long after a release this Mac keeps
-    /// re-closing a macOS auto-reconnect of the kept bond so the peer can take.
+    /// For a peripheral that keeps its pairing, how long after a release this
+    /// Mac keeps re-closing a macOS auto-reconnect of the kept bond so the peer
+    /// can take.
     static let handoffReleaseLease: TimeInterval = 30
     /// How long after a take's release fails, or a send from the peer arrives,
     /// the watcher (or, with auto-reconnect off, `pollPeerRelease`) reads the
@@ -143,10 +144,13 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
   /// lives here as the single source of truth.
   static let autoReconnectDefaultsKey = "autoReconnectDroppedPeripherals"
 
-  /// `@AppStorage` key for the opt-in "switch without unpairing" handoff. Off
-  /// by default: the normal handoff unbinds (`-remove`) so any peripheral can
-  /// move; on, it disconnects and keeps the pairing on both Macs.
-  static let keepPairingsOnSwitchDefaultsKey = "keepPairingsOnSwitch"
+  /// `@AppStorage` key for showing the per-peripheral "switch without
+  /// unpairing" choice on the Peripherals tab. Off (default), every handoff
+  /// unbinds (`-remove`); see `keepsPairing`.
+  static let choosesKeptPairingsDefaultsKey = "choosePeripheralsKeepingPairings"
+
+  private static let keptPairingAddressesDefaultsKey = "peripheralsKeepingPairings"
+  private static let legacyKeepPairingsOnSwitchDefaultsKey = "keepPairingsOnSwitch"
 
   /// The code a keyboard using the older PIN pairing is given; the user types
   /// it on the keyboard, then presses Return.
@@ -186,9 +190,6 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
   @AppStorage(BluetoothPeripheralStore.autoReconnectDefaultsKey)
   private var autoReconnect: Bool = true
 
-  @AppStorage(BluetoothPeripheralStore.keepPairingsOnSwitchDefaultsKey)
-  private var keepPairingsOnSwitch: Bool = false
-
   @Published private(set) var peripherals: [BluetoothPeripheral] = [] {
     didSet {
       savePeripherals()
@@ -219,6 +220,15 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
   /// i.e. that use the older PIN pairing. Persisted; see `needsTypedCode`.
   @Published private(set) var pinPairingAddresses: Set<String> = [] {
     didSet { savePINPairingAddresses() }
+  }
+
+  /// Registered peripherals the user chose to switch without unpairing.
+  /// Persisted; see `keepsPairing`.
+  @Published private(set) var keptPairingAddresses: Set<String> = [] {
+    didSet {
+      UserDefaults.standard.set(
+        keptPairingAddresses.sorted(), forKey: Self.keptPairingAddressesDefaultsKey)
+    }
   }
 
   /// Runtime connection state per peripheral id. Driven by pair completion and
@@ -402,7 +412,7 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
   /// `handlePeripheralDisconnected`. Main-only.
   private var intentionalReleases: [String: Date] = [:]
 
-  /// Per-device release windows (expiry), used only in keep-pairings mode:
+  /// Per-device release windows (expiry), only for peripherals that keep their pairing:
   /// while active, a macOS reconnect of the kept bond here is re-closed and the
   /// device isn't adopted, so the peer can take it. Main-only.
   private var releaseLeases: [String: Date] = [:]
@@ -544,6 +554,25 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
     if Thread.isMainThread { apply() } else { DispatchQueue.main.async(execute: apply) }
   }
 
+  /// Choose whether a handoff of the registered peripheral `id` keeps its
+  /// pairing. Main-thread (Settings UI) only.
+  func setKeepsPairing(_ enabled: Bool, for id: String) {
+    if enabled {
+      guard peripherals.contains(where: { $0.id == id }) else { return }
+      keptPairingAddresses.insert(id)
+    } else {
+      keptPairingAddresses.remove(id)
+    }
+  }
+
+  /// Whether a handoff of `id` closes its connection and keeps the pairing on
+  /// both Macs instead of unbinding it. Reads `UserDefaults`, so any queue.
+  private func keepsPairing(_ id: String) -> Bool {
+    let defaults = UserDefaults.standard
+    return defaults.bool(forKey: Self.choosesKeptPairingsDefaultsKey)
+      && defaults.stringArray(forKey: Self.keptPairingAddressesDefaultsKey)?.contains(id) == true
+  }
+
   // MARK: - Initialization
 
   private override init() {
@@ -552,6 +581,7 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
     loadTypeOverrides()
     loadDeviceClasses()
     loadPINPairingAddresses()
+    loadKeptPairingAddresses()
     registerForSystemBluetoothConnects()
     fetchConnectedPeripherals()
     setupSleepRelease()
@@ -732,10 +762,10 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
     }
   }
 
-  /// Lets go of `device` for a handoff: closes the connection in keep-pairings
-  /// mode, otherwise removes the pairing. Call on `bluetoothQueue`.
+  /// Lets go of `device` for a handoff: closes the connection if it keeps its
+  /// pairing, otherwise removes the pairing. Call on `bluetoothQueue`.
   private func releaseForHandoff(_ device: IOBluetoothDevice, id: String) {
-    if keepPairingsOnSwitch {
+    if keepsPairing(id) {
       beginReleaseLease(id)
       _ = device.closeConnection()
     } else if device.responds(to: Selector(("remove"))) {
@@ -1008,7 +1038,8 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
       return false
     }
 
-    if keepPairingsOnSwitch {
+    let keepPairing = keepsPairing(peripheral.id)
+    if keepPairing {
       // Hold the device free for the peer: a macOS auto-reconnect of the kept
       // bond here is re-closed while this window is active.
       beginReleaseLease(peripheral.id)
@@ -1020,7 +1051,7 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
       return true
     }
 
-    if !keepPairingsOnSwitch, btDevice.responds(to: Selector(("remove"))) {
+    if !keepPairing, btDevice.responds(to: Selector(("remove"))) {
       // Suppress the imminent disconnect notification from re-arming the
       // watcher — we're handing this peripheral away on purpose.
       noteIntentionalRelease(peripheral.id)
@@ -1030,7 +1061,7 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
       return true
     }
 
-    // Keep-pairings mode, or a future macOS without the `-remove` selector:
+    // A peripheral that keeps its pairing, or a future macOS without `-remove`:
     // `closeConnection` breaks the session without unpairing (the device stays
     // in System Settings → Bluetooth's list) so the peer can take ownership.
     noteIntentionalRelease(peripheral.id)
@@ -1086,6 +1117,7 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
     disarmReconnect(peripheral.id, reason: "removed")
     endCodeRequest(peripheral.id)
     if pinPairingAddresses.contains(peripheral.id) { pinPairingAddresses.remove(peripheral.id) }
+    if keptPairingAddresses.contains(peripheral.id) { keptPairingAddresses.remove(peripheral.id) }
     intentionalReleases.removeValue(forKey: peripheral.id)
     clearReleaseLease(peripheral.id)
     Log.bluetooth.notice("\(peripheral.name) has been removed from the list")
@@ -1689,7 +1721,7 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
         // A cancel during the (blocking) open must not escalate into a bond
         // teardown the stopped attempt can never pair back.
         guard self.isCurrentAttempt(attempt, for: peripheral.id) else { return }
-        guard refreshStaleBondOnFailedOpen, !self.keepPairingsOnSwitch,
+        guard refreshStaleBondOnFailedOpen, !self.keepsPairing(peripheral.id),
           btDevice.responds(to: Selector(("remove"))),
           self.answersPage(btDevice)
         else {
@@ -2898,7 +2930,7 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
     intentionalReleases.removeValue(forKey: id)
   }
 
-  /// Open `id`'s keep-pairings release window and arm its expiry. Main-only.
+  /// Open `id`'s release window and arm its expiry. Main-only.
   private func beginReleaseLease(_ id: String) {
     guard Thread.isMainThread else {
       DispatchQueue.main.async { [weak self] in self?.beginReleaseLease(id) }
@@ -2940,7 +2972,7 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
     releaseLeaseTimers.removeValue(forKey: id)?.cancel()
   }
 
-  /// macOS reconnected a device we just released in keep-pairings mode; close
+  /// macOS reconnected a device we just released without unpairing it; close
   /// it again so it stays free for the peer, without touching its pairing. The
   /// close runs on `bluetoothQueue`; the row is marked disconnected only if the
   /// window is still active (a deliberate re-acquire clears it first).
@@ -3335,6 +3367,17 @@ final class BluetoothPeripheralStore: NSObject, ObservableObject, BluetoothPerip
     } catch {
       Log.bluetooth.error("Failed to load PIN-pairing peripherals: \(error)")
     }
+  }
+
+  private func loadKeptPairingAddresses() {
+    let defaults = UserDefaults.standard
+    var stored = Set(defaults.stringArray(forKey: Self.keptPairingAddressesDefaultsKey) ?? [])
+    if defaults.bool(forKey: Self.legacyKeepPairingsOnSwitchDefaultsKey) {
+      defaults.set(true, forKey: Self.choosesKeptPairingsDefaultsKey)
+      stored.formUnion(peripherals.map(\.id))
+    }
+    defaults.removeObject(forKey: Self.legacyKeepPairingsOnSwitchDefaultsKey)
+    keptPairingAddresses = stored
   }
 
   private func loadPeripherals() {

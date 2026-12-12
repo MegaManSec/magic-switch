@@ -195,6 +195,8 @@ private struct PeripheralRowView: View {
   @ObservedObject private var networkStore = NetworkDeviceStore.shared
   @ObservedObject private var pairing = PairingStore.shared
   @ObservedObject private var bluetooth = BluetoothManager.shared
+  @AppStorage(BluetoothPeripheralStore.choosesKeptPairingsDefaultsKey)
+  private var choosesKeptPairings: Bool = false
 
   private var connectionState: PeripheralConnectionState {
     store.connectionState(for: peripheral.id)
@@ -238,6 +240,9 @@ private struct PeripheralRowView: View {
       if showConnectionStatus {
         connectionButton
           .disabled(store.isFullSetSwitchPending)
+        if choosesKeptPairings {
+          keepPairingToggle
+        }
         Button(action: { secondaryAction?() }) {
           Image(systemName: "minus.circle")
             .foregroundColor(.red)
@@ -357,6 +362,24 @@ private struct PeripheralRowView: View {
     .accessibilityLabel("Set the icon for \(peripheral.name)")
     .accessibilityValue(resolvedType.label)
     .help("Set the icon for \(peripheral.name). Choose Automatic to detect it from the device.")
+  }
+
+  private var keepPairingToggle: some View {
+    let isOn = store.keptPairingAddresses.contains(peripheral.id)
+    return Toggle(
+      isOn: Binding(
+        get: { isOn },
+        set: { store.setKeepsPairing($0, for: peripheral.id) }
+      )
+    ) {
+      Image(systemName: isOn ? "link.circle.fill" : "link.circle")
+        .foregroundColor(isOn ? nil : .secondary)
+    }
+    .toggleStyle(.button)
+    .help(
+      "Switch this peripheral by reconnecting instead of re-pairing, so it stays paired to both Macs. Do the same on your other Mac. Not for Apple's Magic keyboard, trackpad, or mouse."
+    )
+    .accessibilityLabel("Switch \(peripheral.name) without unpairing")
   }
 
   private func actionLabel(_ title: String) -> some View {
