@@ -75,6 +75,14 @@ final class ServicePublisher: NSObject, NetworkNetworkServicePublishable {
     }
   }
 
+  /// Re-registers the Bonjour advertisement on the bound port.
+  func republish() {
+    queue.async {
+      guard let port = self.boundPort else { return }
+      DispatchQueue.main.async { self.publishService(port: Int(port)) }
+    }
+  }
+
   // MARK: - Private Setup Methods
 
   /// Sets up the network listener with appropriate configuration and handlers

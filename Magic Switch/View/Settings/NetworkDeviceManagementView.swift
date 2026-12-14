@@ -16,17 +16,23 @@ private enum Constants {
     static let noConnectedDevicesHint =
       String(
         localized:
-          "Add your other Mac from \"Macs Found on the Network\" below to start switching peripherals between them."
+          "Add your other Mac from \"Macs Found on the Network\" below."
       )
     static let noAvailableDevicesHint =
       String(
         localized:
-          "Make sure Magic Switch is running on your other Mac and both Macs are on the same Wi-Fi network. Then click the ↻ button to refresh — or use the + button to add the Mac by IP address if your network blocks Bonjour."
+          "Make sure Magic Switch is running on your other Mac, on the same network, then click ↻ or add it with +."
       )
     static let bluetoothHint = String(
       localized:
-        "If your network won't let the Macs reach each other at all, turn on Connect over Bluetooth in Settings → Other."
+        "If the Macs still can't reach each other, turn on Connect over Bluetooth on the Other tab."
     )
+    static let localNetworkDenied = String(
+      localized:
+        "Magic Switch isn't allowed to use the local network. Allow it in System Settings → Privacy & Security → Local Network.",
+      comment: "System Settings → Privacy & Security → Local Network is a macOS UI path")
+    static let addByAddressHint = String(
+      localized: "On your other Mac, use + to add this one by address.")
     static let connectionLimitMessage =
       String(
         localized: "Magic Switch works with one other Mac at a time. Remove the current one first.")
@@ -94,7 +100,11 @@ struct NetworkDeviceManagementView: View {
         }
       }
 
-      if diagnostics.publishWarning != nil || diagnostics.searchWarning != nil {
+      if diagnostics.localNetworkDenied {
+        Section {
+          advisory(Constants.Strings.localNetworkDenied)
+        }
+      } else if diagnostics.publishWarning != nil || diagnostics.searchWarning != nil {
         Section {
           // Advisory, not an error: INTRODUCE keeps an added Mac working
           // without Bonjour, so secondary rather than warning colours.
@@ -115,7 +125,12 @@ struct NetworkDeviceManagementView: View {
               )
               .help(display.proven ? Help.dialbackProven : Help.dialbackGuess)
             } else {
-              advisory(warning)
+              advisory(
+                String(
+                  localized: "\(warning) \(Constants.Strings.addByAddressHint)",
+                  comment:
+                    "Two sentences: the Bonjour advisory, then the add-by-address instruction")
+              )
             }
           }
           if let warning = diagnostics.searchWarning {

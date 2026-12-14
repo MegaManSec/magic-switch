@@ -144,6 +144,7 @@ final class NetworkDeviceStore: ObservableObject, NetworkDeviceManageable {
   @Published private(set) var reachedOverBluetooth: Set<String> = []
   private var bluetoothSettingObserver: AnyCancellable?
   private var bluetoothSettingForwarder: AnyCancellable?
+  private var localNetworkObserver: AnyCancellable?
 
   /// In-flight Ping/Sync per device id. Set when the user taps Ping/Sync on the
   /// Macs tab and cleared when the op finishes; the view both disables the
@@ -204,6 +205,14 @@ final class NetworkDeviceStore: ObservableObject, NetworkDeviceManageable {
         self.bluetoothProbeFailures.removeAll()
         self.discoveredNetworkDevices.removeAll { $0.networkRoute == nil }
         self.pollReachability()
+      }
+    localNetworkObserver = AdvertisingDiagnostics.shared.$localNetworkDenied
+      .removeDuplicates()
+      .dropFirst()
+      .filter { !$0 }
+      .sink { [weak self] _ in
+        self?.servicePublisher.republish()
+        self?.refreshDiscovery()
       }
   }
 
