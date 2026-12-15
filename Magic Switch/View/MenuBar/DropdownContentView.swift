@@ -116,6 +116,7 @@ final class DropdownContentView: NSView {
   private let stack = NSStackView()
   private var cancellables: Set<AnyCancellable> = []
   private var syncScheduled = false
+  private var isMenuOpen = false
 
   /// On macOS 13 and earlier, Settings and Quit are native menu items instead.
   static let hostsAppActions: Bool = {
@@ -152,8 +153,9 @@ final class DropdownContentView: NSView {
 
     rebuild()
 
-    // Live updates: rebuild when any source store changes. Menu tracking drains
-    // the main queue, so these fire and re-render even while the dropdown is open.
+    // Live updates: rebuild when any source store changes while the dropdown is
+    // open. Menu tracking drains the main queue, so these fire and re-render
+    // mid-tracking. A closed dropdown rebuilds when it next opens instead.
     networkStore.objectWillChange
       .sink { [weak self] _ in self?.scheduleSync() }.store(in: &cancellables)
     bluetoothStore.objectWillChange
@@ -176,12 +178,12 @@ final class DropdownContentView: NSView {
   /// Coalesce a burst of `objectWillChange` into one rebuild on the next tick —
   /// which also lands *after* the publishers commit, so we read fresh values.
   private func scheduleSync() {
-    guard !syncScheduled else { return }
+    guard isMenuOpen, !syncScheduled else { return }
     syncScheduled = true
     DispatchQueue.main.async { [weak self] in
       guard let self = self else { return }
       self.syncScheduled = false
-      self.rebuild()
+      if self.isMenuOpen { self.rebuild() }
     }
   }
 
@@ -247,11 +249,16 @@ final class DropdownContentView: NSView {
     updateFrameToFit()
   }
 
-  /// Re-render the rows on the next tick. Called when the menu opens, to
-  /// refresh values read at build time (battery levels) that no store
-  /// publisher covers. Coalesces with any store-driven rebuild.
-  func refreshRows() {
-    scheduleSync()
+  /// Re-render the rows now, before the menu measures them: store changes
+  /// while it was closed were skipped, and values read at build time (battery
+  /// levels) have no store publisher.
+  func menuWillOpen() {
+    isMenuOpen = true
+    rebuild()
+  }
+
+  func menuDidClose() {
+    isMenuOpen = false
   }
 
   /// Resize to fit the current content at the fixed width, so the menu measures
@@ -394,7 +401,7 @@ final class DropdownContentView: NSView {
     top.addArrangedSubview(spacer())
     // Battery is only knowable for a peripheral currently held by this Mac
     // (it lives in this Mac's HID registry). Read at build time; the menu
-    // rebuilds on every open (see `refreshRows`), so it stays current.
+    // rebuilds on every open (see `menuWillOpen`), so it stays current.
     let battery = state == .connected ? PeripheralBattery.percent(forAddress: peripheral.id) : nil
     switch state {
     case .connected:

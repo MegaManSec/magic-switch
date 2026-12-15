@@ -236,9 +236,9 @@ final class IncomingConnection {
 
   /// Whether the pairing key the handshake proved is still the current one.
   ///
-  /// Re-read at most once per `authorizationTTL`: the underlying
-  /// `SecItemCopyMatching` is a securityd round trip, and this runs per frame
-  /// on the queue that also accepts new connections. The TTL is therefore the
+  /// Re-read at most once per `authorizationTTL`: with no key cached,
+  /// `currentKey()` is a securityd round trip, and this runs per frame on the
+  /// queue that also accepts new connections. The TTL is therefore the
   /// upper bound on how long a revoked key keeps a live session.
   private func currentlyAuthorized() -> Bool {
     let now = CACurrentMediaTime()

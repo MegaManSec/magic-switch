@@ -5,7 +5,7 @@ import SwiftUI
 import UserNotifications
 
 /// Application delegate handling lifecycle and UI setup
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate,
   UNUserNotificationCenterDelegate
 {
   // MARK: - Dependencies
@@ -49,6 +49,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
   /// the scene's `showSettingsWindow:` action silently fails to produce a
   /// visible window in this app (LSUIElement + `.accessory`).
   private var settingsWindowController: NSWindowController?
+  /// The Settings window's content view; empty while the window is closed.
+  private var settingsHostingView: NSHostingView<SettingsWindowContent>?
   /// Set true by `quitFromStatusBar(_:)` immediately before invoking
   /// `terminate(_:)`. `applicationShouldTerminate(_:)` checks this to
   /// distinguish "user picked Quit from our menu-bar menu" (real exit)
@@ -397,17 +399,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
     return menu
   }
 
-  /// Refresh reachability + re-measure the hosted view just before the dropdown
+  /// Refresh reachability + rebuild the hosted view just before the dropdown
   /// opens. Probe results land asynchronously and re-render the open menu.
   func menuWillOpen(_ menu: NSMenu) {
     networkStore.refreshReachability()
     // Re-read paired devices so a peripheral renamed in System Settings (and
     // its icon) refreshes in the dropdown without needing to open Settings.
     BluetoothPeripheralStore.shared.fetchConnectedPeripherals()
-    // The snapshot above only triggers a rebuild when something changed;
-    // battery levels are read at build time, so ask for one regardless.
-    dropdownContentView?.refreshRows()
-    dropdownContentView?.updateFrameToFit()
+    dropdownContentView?.menuWillOpen()
+  }
+
+  func menuDidClose(_ menu: NSMenu) {
+    dropdownContentView?.menuDidClose()
   }
 
   /// `NSImage(named:)` returns the shared cache instance — never mutate it,
@@ -1117,6 +1120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
     if settingsWindowController == nil {
       settingsWindowController = makeSettingsWindowController()
     }
+    settingsHostingView?.rootView = SettingsWindowContent(isOpen: true)
     settingsWindowController?.showWindow(nil)
     settingsWindowController?.window?.makeKeyAndOrderFront(nil)
     // Activate AFTER ordering the window front so macOS switches to the Space
@@ -1137,10 +1141,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
     window.center()
     window.title = String(localized: "Settings")
     // Keep the window object around after the user closes it so re-opening
-    // is just `makeKeyAndOrderFront`, not a full reconstruct.
+    // reuses it rather than building a new one.
     window.isReleasedWhenClosed = false
-    window.contentView = NSHostingView(rootView: SettingsView())
+    let hostingView = NSHostingView(rootView: SettingsWindowContent(isOpen: true))
+    window.contentView = hostingView
+    window.delegate = self
+    settingsHostingView = hostingView
     return NSWindowController(window: window)
+  }
+
+  func windowWillClose(_ notification: Notification) {
+    guard let window = notification.object as? NSWindow,
+      window === settingsWindowController?.window
+    else { return }
+    settingsHostingView?.rootView = SettingsWindowContent(isOpen: false)
   }
 
   /// Clicking the update banner shows the update — the same action as the
@@ -1213,6 +1227,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
   private func dropDockIconIfNoWindow() {
     if !hasOpenWindow {
       NSApp.setActivationPolicy(.accessory)
+    }
+  }
+}
+
+/// `SettingsView` while its window is open. Closing the window doesn't make
+/// SwiftUI run the tabs' `onDisappear` or stop their updates; emptying it does.
+private struct SettingsWindowContent: View {
+  let isOpen: Bool
+
+  var body: some View {
+    if isOpen {
+      SettingsView()
+    } else {
+      Color.clear
     }
   }
 }
