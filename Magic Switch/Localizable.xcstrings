@@ -503,6 +503,17 @@
         }
       }
     },
+    "A policy on this Mac (NoMulticastAdvertisements) keeps your other Mac from finding it by itself." : {
+      "comment" : "Keep NoMulticastAdvertisements as is; it is the name of a macOS policy setting",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una política de este Mac (NoMulticastAdvertisements) impide que tu otro Mac lo encuentre por sí solo."
+          }
+        }
+      }
+    },
     "About" : {
       "localizations" : {
         "es" : {
@@ -613,12 +624,12 @@
         }
       }
     },
-    "Add your other Mac from \"Macs Found on the Network\" below to start switching peripherals between them." : {
+    "Add your other Mac from \"Macs Found on the Network\" below." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Añade tu otro Mac desde «Macs encontrados en la red» (abajo) para empezar a cambiar periféricos entre ellos."
+            "value" : "Añade tu otro Mac desde «Macs encontrados en la red» (abajo)."
           }
         }
       }
@@ -770,17 +781,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bluetooth está desactivado. Actívalo en el Centro de control para llegar a tu otro Mac de este modo."
-          }
-        }
-      }
-    },
-    "Bonjour advertising is disabled by policy on this Mac (NoMulticastAdvertisements), so your other Mac can't discover it by itself. An already-added Mac still reaches it automatically; otherwise use the + button on the other Mac to add this one by address." : {
-      "comment" : "Keep NoMulticastAdvertisements as is; it is the name of a macOS policy setting",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La publicación de Bonjour está desactivada por una política en este Mac (NoMulticastAdvertisements), así que tu otro Mac no puede descubrirlo por sí solo. Un Mac ya añadido sigue llegando a este automáticamente; si no, usa el botón + en el otro Mac para añadir este por dirección."
           }
         }
       }
@@ -1635,12 +1635,12 @@
         }
       }
     },
-    "If your network won't let the Macs reach each other at all, turn on Connect over Bluetooth in Settings → Other." : {
+    "If the Macs still can't reach each other, turn on Connect over Bluetooth on the Other tab." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Si tu red no deja que los Macs se vean entre sí, activa Conectar por Bluetooth cuando la red no pueda en Ajustes → Otros."
+            "value" : "Si los Macs siguen sin verse, activa «Conectar por Bluetooth cuando la red no pueda» en la pestaña Otros."
           }
         }
       }
@@ -1864,6 +1864,17 @@
         }
       }
     },
+    "Magic Switch isn't allowed to use the local network. Allow it in System Settings → Privacy & Security → Local Network." : {
+      "comment" : "System Settings → Privacy & Security → Local Network is a macOS UI path",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Magic Switch no tiene permiso para usar la red local. Concédelo en Ajustes del Sistema → Privacidad y seguridad → Red local."
+          }
+        }
+      }
+    },
     "Magic Switch needs attention" : {
       "localizations" : {
         "es" : {
@@ -1996,12 +2007,12 @@
         }
       }
     },
-    "Make sure Magic Switch is running on your other Mac and both Macs are on the same Wi-Fi network. Then click the ↻ button to refresh — or use the + button to add the Mac by IP address if your network blocks Bonjour." : {
+    "Make sure Magic Switch is running on your other Mac, on the same network, then click ↻ or add it with +." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Asegúrate de que Magic Switch se está ejecutando en tu otro Mac y de que ambos Macs están en la misma red Wi-Fi. Después pulsa el botón ↻ para actualizar, o usa el botón + para añadir el Mac por dirección IP si tu red bloquea Bonjour."
+            "value" : "Asegúrate de que Magic Switch se está ejecutando en tu otro Mac, en la misma red, y pulsa ↻ o añádelo con +."
           }
         }
       }
@@ -2229,6 +2240,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En tu otro Mac, añade este Mac como %@, puerto %@."
+          }
+        }
+      }
+    },
+    "On your other Mac, use + to add this one by address." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En tu otro Mac, usa + para añadir este por dirección."
           }
         }
       }
@@ -3591,12 +3612,12 @@
         }
       }
     },
-    "This Mac couldn't search the network for other Macs. If your other Mac doesn't appear, use the + button to add it by address." : {
+    "This Mac couldn't search for other Macs. Use + to add yours by address." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este Mac no pudo buscar otros Macs en la red. Si tu otro Mac no aparece, usa el botón + para añadirlo por dirección."
+            "value" : "Este Mac no pudo buscar otros Macs. Usa + para añadir el tuyo por dirección."
           }
         }
       }
@@ -3637,16 +3658,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este Mac no está emparejado con tu otro Mac. Abre Ajustes → Emparejamiento."
-          }
-        }
-      }
-    },
-    "This Mac's Bonjour advertisements aren't reaching the network, so your other Mac can't discover it by itself. An already-added Mac still reaches it automatically; otherwise use the + button on the other Mac to add this one by address." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los anuncios de Bonjour de este Mac no llegan a la red, así que tu otro Mac no puede descubrirlo por sí solo. Un Mac ya añadido sigue llegando a este automáticamente; si no, usa el botón + en el otro Mac para añadir este por dirección."
           }
         }
       }
@@ -4040,6 +4051,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tu otro Mac"
+          }
+        }
+      }
+    },
+    "Your other Mac can't find this one on the network by itself." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu otro Mac no puede encontrar este en la red por sí solo."
           }
         }
       }

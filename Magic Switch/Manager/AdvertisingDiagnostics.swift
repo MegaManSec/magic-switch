@@ -15,12 +15,17 @@ final class AdvertisingDiagnostics: ObservableObject {
   /// the self-check's verdict can't wipe a search advisory, or vice versa.
   @Published private(set) var publishWarning: String?
   @Published private(set) var searchWarning: String?
+  /// Bonjour answered kDNSServiceErr_PolicyDenied: Local Network access is off.
+  @Published private(set) var localNetworkDenied = false
 
   private static let settleTime: TimeInterval = 10
+  private static let deniedRetryTime: TimeInterval = 5
   private let queue = DispatchQueue(label: "com.magicswitch.diagnostics")
   private var browseRef: DNSServiceRef?
   private var ownName: String?
   private var seenOnWire = false
+  private var checkDenied = false
+  private var denied = false
   /// Ties each settle timer to its own browse, so a republish restarting the
   /// check can't have the previous timer report (and stop) the new one.
   private var checkGeneration = 0
@@ -32,13 +37,10 @@ final class AdvertisingDiagnostics: ObservableObject {
   }
 
   func servicePublishFailed() {
-    // Kill any in-flight self-check: its settle timer would otherwise read
-    // pre-failure browse results and clear the warning posted here.
-    queue.async {
-      self.checkGeneration += 1
-      self.stopBrowse()
-    }
+    // No instance to look for, so the settle timer can't clear the warning
+    // posted here; the browse still catches a Local Network denial.
     reportPublish(Self.notAdvertisingMessage())
+    queue.async { self.startSelfCheck(name: nil) }
   }
 
   func serviceSearchStarted() {
@@ -49,29 +51,39 @@ final class AdvertisingDiagnostics: ObservableObject {
     reportSearch(
       String(
         localized:
-          "This Mac couldn't search the network for other Macs. If your other Mac doesn't appear, use the + button to add it by address."
+          "This Mac couldn't search for other Macs. Use + to add yours by address."
       )
     )
   }
 
-  private func startSelfCheck(name: String) {
+  private func startSelfCheck(name: String?) {
     stopBrowse()
     // Invalidate the previous check's settle timer before any early return —
     // it would otherwise report on the state this restart just reset.
     checkGeneration += 1
     ownName = name
     seenOnWire = false
+    checkDenied = false
     var ref: DNSServiceRef?
     let context = Unmanaged.passUnretained(self).toOpaque()
     let err = DNSServiceBrowse(
       &ref, 0, 0, "_magicswitch._tcp", "local.",
       { _, _, interfaceIndex, errorCode, serviceName, _, _, context in
-        guard errorCode == kDNSServiceErr_NoError,
-          let context = context, let serviceName = serviceName
-        else { return }
-        Unmanaged<AdvertisingDiagnostics>.fromOpaque(context).takeUnretainedValue()
-          .handleBrowseResult(name: String(cString: serviceName), interfaceIndex: interfaceIndex)
+        guard let context = context else { return }
+        let diagnostics = Unmanaged<AdvertisingDiagnostics>.fromOpaque(context)
+          .takeUnretainedValue()
+        if errorCode == kDNSServiceErr_PolicyDenied {
+          diagnostics.handleLocalNetworkDenied()
+          return
+        }
+        guard errorCode == kDNSServiceErr_NoError, let serviceName = serviceName else { return }
+        diagnostics.handleBrowseResult(
+          name: String(cString: serviceName), interfaceIndex: interfaceIndex)
       }, context)
+    if err == kDNSServiceErr_PolicyDenied {
+      handleLocalNetworkDenied()
+      return
+    }
     guard err == kDNSServiceErr_NoError, let browse = ref else { return }
     DNSServiceSetDispatchQueue(browse, queue)
     browseRef = browse
@@ -82,16 +94,42 @@ final class AdvertisingDiagnostics: ObservableObject {
   }
 
   private func handleBrowseResult(name: String, interfaceIndex: UInt32) {
-    guard name == ownName else { return }
-    if interfaceIndex != kDNSServiceInterfaceIndexLocalOnly {
-      seenOnWire = true
+    guard interfaceIndex != kDNSServiceInterfaceIndexLocalOnly else { return }
+    setDenied(false)
+    guard name == ownName, !seenOnWire else { return }
+    seenOnWire = true
+    reportPublish(nil)
+  }
+
+  private func handleLocalNetworkDenied() {
+    guard !checkDenied else { return }
+    checkDenied = true
+    checkGeneration += 1
+    setDenied(true)
+    reportPublish(nil)
+    let generation = checkGeneration
+    queue.asyncAfter(deadline: .now() + Self.deniedRetryTime) { [weak self] in
+      guard let self = self, generation == self.checkGeneration else { return }
+      self.startSelfCheck(name: self.ownName)
     }
   }
 
   private func finishSelfCheck(generation: Int) {
     guard generation == checkGeneration else { return }
     stopBrowse()
+    if denied {
+      // The store republishes on this transition, restarting the check.
+      setDenied(false)
+      return
+    }
     reportPublish(seenOnWire ? nil : Self.notAdvertisingMessage())
+  }
+
+  private func setDenied(_ value: Bool) {
+    guard denied != value else { return }
+    denied = value
+    Log.network.notice("Local Network access \(value ? "denied" : "allowed")")
+    DispatchQueue.main.async { self.localNetworkDenied = value }
   }
 
   private func stopBrowse() {
@@ -113,13 +151,13 @@ final class AdvertisingDiagnostics: ObservableObject {
     if advertisingDisabledByPolicy() {
       return String(
         localized:
-          "Bonjour advertising is disabled by policy on this Mac (NoMulticastAdvertisements), so your other Mac can't discover it by itself. An already-added Mac still reaches it automatically; otherwise use the + button on the other Mac to add this one by address.",
+          "A policy on this Mac (NoMulticastAdvertisements) keeps your other Mac from finding it by itself.",
         comment: "Keep NoMulticastAdvertisements as is; it is the name of a macOS policy setting"
       )
     }
     return String(
       localized:
-        "This Mac's Bonjour advertisements aren't reaching the network, so your other Mac can't discover it by itself. An already-added Mac still reaches it automatically; otherwise use the + button on the other Mac to add this one by address."
+        "Your other Mac can't find this one on the network by itself."
     )
   }
 
