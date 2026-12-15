@@ -338,9 +338,9 @@ final class BLETransport: NSObject, ObservableObject {
       dropOutboundLink(peer, error: .linkFailed(nil))
       return
     }
-    let timer = DispatchWorkItem { [weak self] in
-      guard let self = self, self.outboundLinks[peer] === link, link.sessions.isEmpty,
-        link.pendingOpens.isEmpty
+    let timer = DispatchWorkItem { [weak self, weak link] in
+      guard let self = self, let link = link, self.outboundLinks[peer] === link,
+        link.sessions.isEmpty, link.pendingOpens.isEmpty
       else {
         return
       }
@@ -354,6 +354,7 @@ final class BLETransport: NSObject, ObservableObject {
   private func dropOutboundLink(_ peer: UUID, error: BLETransportError) {
     guard let link = outboundLinks.removeValue(forKey: peer) else { return }
     link.idleTimer?.cancel()
+    link.idleTimer = nil
     for (session, onOpen) in link.pendingOpens {
       session.close()
       session.deliver { onOpen(.failure(error)) }

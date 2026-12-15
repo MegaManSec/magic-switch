@@ -42,6 +42,14 @@ final class PairingStore: ObservableObject {
   private let mutationQueue = DispatchQueue(
     label: "com.magicswitch.pairing", qos: .userInitiated)
 
+  /// The key as last read from or written to the keychain; nil until a read
+  /// finds one. Guarded by `cacheLock`.
+  private var cachedKey: Data?
+  /// Bumped whenever pair or unpair replaces `cachedKey`, so a keychain read
+  /// that overlapped the change doesn't cache what it read. Same lock.
+  private var cacheGeneration: UInt64 = 0
+  private let cacheLock = NSLock()
+
   // MARK: - Published State
 
   @Published private(set) var isPaired: Bool = false
@@ -55,9 +63,13 @@ final class PairingStore: ObservableObject {
 
   // MARK: - Public API
 
-  /// Returns the currently stored PSK, or nil if unpaired.
+  /// Returns the currently stored PSK, or nil if unpaired. Served from memory
+  /// once read; pair, unpair and `refreshState` replace it.
   func currentKey() -> SymmetricKey? {
-    guard let data = readKeyData() else { return nil }
+    cacheLock.lock()
+    let cached = cachedKey
+    cacheLock.unlock()
+    guard let data = cached ?? loadKey() else { return nil }
     return SymmetricKey(data: data)
   }
 
@@ -183,6 +195,7 @@ final class PairingStore: ObservableObject {
         kSecAttrAccount as String: Self.keychainAccount,
       ]
       let status = SecItemDelete(query as CFDictionary)
+      self.replaceCachedKey(with: nil)
       Log.network.notice("PairingStore.unpair: SecItemDelete -> \(status)")
       DispatchQueue.main.async {
         if status == errSecSuccess || status == errSecItemNotFound {
@@ -248,13 +261,33 @@ final class PairingStore: ObservableObject {
   /// opens: a transient read failure at launch is indistinguishable from
   /// "unpaired" and would otherwise stick for the whole session.
   func refreshState() {
-    if let data = readKeyData() {
+    if let data = loadKey() {
       isPaired = true
       fingerprint = Self.fingerprint(forKey: data)
     } else {
       isPaired = false
       fingerprint = nil
     }
+  }
+
+  /// Reads the keychain and caches the result, unless pair or unpair replaced
+  /// the cached key during the read.
+  private func loadKey() -> Data? {
+    cacheLock.lock()
+    let generation = cacheGeneration
+    cacheLock.unlock()
+    let data = readKeyData()
+    cacheLock.lock()
+    defer { cacheLock.unlock() }
+    if cacheGeneration == generation { cachedKey = data }
+    return data
+  }
+
+  private func replaceCachedKey(with data: Data?) {
+    cacheLock.lock()
+    defer { cacheLock.unlock() }
+    cachedKey = data
+    cacheGeneration &+= 1
   }
 
   private func readKeyData() -> Data? {
@@ -278,6 +311,7 @@ final class PairingStore: ObservableObject {
       kSecAttrAccount as String: Self.keychainAccount,
     ]
     SecItemDelete(delete as CFDictionary)
+    replaceCachedKey(with: nil)
 
     let add: [String: Any] = [
       kSecClass as String: kSecClassGenericPassword,
@@ -291,5 +325,6 @@ final class PairingStore: ObservableObject {
     guard status == errSecSuccess else {
       throw PairingError.keychainFailed(status)
     }
+    replaceCachedKey(with: data)
   }
 }
