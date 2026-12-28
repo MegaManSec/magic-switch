@@ -7,11 +7,11 @@
 <p align="center">
   <a href="https://apps.apple.com/us/app/magic-switch/id6816653452"><img src="docs/assets/logos/app-store.svg" width="48" height="48" alt="Mac App Store"></a>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
   <a href="https://github.com/MegaManSec/magic-switch/releases/latest"><img src="docs/assets/logos/github.svg" width="48" height="48" alt="GitHub Releases"></a>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="https://github.com/MegaManSec/homebrew-tap"><img src="docs/assets/logos/homebrew.svg" width="48" height="48" alt="Homebrew"></a>
+  <a href="https://formulae.brew.sh/cask/magic-switch"><img src="docs/assets/logos/homebrew.svg" width="48" height="48" alt="Homebrew"></a>
 </p>
 
 <p align="center">
-  <a href="https://apps.apple.com/us/app/magic-switch/id6816653452">Mac App Store</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="https://github.com/MegaManSec/magic-switch/releases/latest">GitHub Releases</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="https://github.com/MegaManSec/homebrew-tap">Homebrew</a>
+  <a href="https://apps.apple.com/us/app/magic-switch/id6816653452">Mac App Store</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="https://github.com/MegaManSec/magic-switch/releases/latest">GitHub Releases</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="https://formulae.brew.sh/cask/magic-switch">Homebrew</a>
 </p>
 
 A macOS menu-bar utility that hands off Magic Keyboard, Magic Trackpad, and Magic Mouse between two Macs with one click — no KVM, no cables.
@@ -30,7 +30,7 @@ If you'd like to say thanks for Magic Switch, you can do so through [GitHub Spon
 Get it from the [Mac App Store](https://apps.apple.com/us/app/magic-switch/id6816653452), which keeps it up to date for you, or with [Homebrew](https://brew.sh):
 
 ```bash
-brew install --cask megamansec/tap/magic-switch
+brew install --cask magic-switch
 ```
 
 Or download `app.zip` from the [releases page](https://github.com/MegaManSec/magic-switch/releases), unzip it, and move `Magic Switch.app` to `/Applications`. To check that the download was built by this repository's GitHub Actions, run `gh attestation verify app.zip --repo MegaManSec/magic-switch` with the [GitHub CLI](https://cli.github.com).
